@@ -18,13 +18,16 @@ package controllers
 
 import base.SpecBase
 import controllers.manual.routes.SendAReportController
-import models.ReportId
+import models.{NormalMode, ReportId}
 import models.SubmissionsConstants.{CRS, FATCA}
-import models.viewModels.SendAReportSections
+import models.viewModels.{AccountHolder, AccountHolders, AccountId, SendAReportSections}
 import models.viewModels.TaskStatus.*
+import org.jsoup.Jsoup
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{verify, when}
 import pages.ReportIdPage
+import pages.manual.account.{AccountIdPage, AccountsPage, HaveNumberPage, IdentifierPage, WhatIsAccountNumberPage}
+import pages.manual.accountHolders.AccountHoldersPage
 import pages.manual.sponsor.HaveSponsorPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -33,6 +36,7 @@ import services.SendAReportService
 import views.html.SendAReportView
 
 import scala.concurrent.Future
+import scala.jdk.CollectionConverters.*
 
 class SendAReportControllerSpec extends SpecBase {
 
@@ -63,7 +67,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(mockService.sponsorStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.cpsoStatus(any(), any())).thenReturn(Some(Completed))
       when(mockService.accountStatus(any(), any())).thenReturn(Incomplete)
-      when(mockService.accountHolderStatus(any(), any(), any())).thenReturn(CannotStartYet)
+      when(mockService.accountHolderStatus(any(), any())).thenReturn(CannotStartYet)
       when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(ua)))
 
       val application = applicationBuilder(maybeUserAnswers = Some(ua))
@@ -78,7 +82,7 @@ class SendAReportControllerSpec extends SpecBase {
         status(result) mustBe OK
         contentAsString(result) mustEqual view(sections)(request, messages(application)).toString
 
-        verify(mockService).accountHolderStatus(ua, fatcaReportId, Incomplete)
+        verify(mockService).accountHolderStatus(ua, fatcaReportId)
       }
     }
 
@@ -106,7 +110,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(mockService.sponsorStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.cpsoStatus(any(), any())).thenReturn(Some(Completed))
       when(mockService.accountStatus(any(), any())).thenReturn(Incomplete)
-      when(mockService.accountHolderStatus(any(), any(), any())).thenReturn(CannotStartYet)
+      when(mockService.accountHolderStatus(any(), any())).thenReturn(CannotStartYet)
       when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(ua)))
 
       val application = applicationBuilder(maybeUserAnswers = Some(ua))
@@ -121,7 +125,7 @@ class SendAReportControllerSpec extends SpecBase {
         status(result) mustBe OK
         contentAsString(result) mustEqual view(sections)(request, messages(application)).toString
 
-        verify(mockService).accountHolderStatus(ua, reportId, Incomplete)
+        verify(mockService).accountHolderStatus(ua, reportId)
       }
     }
 
@@ -164,7 +168,7 @@ class SendAReportControllerSpec extends SpecBase {
 
             status(result) mustBe OK
 
-            val page = org.jsoup.Jsoup.parse(contentAsString(result))
+            val page = Jsoup.parse(contentAsString(result))
 
             page.select("h1").text() mustBe s"Send a $regime nil report for Example Bank for 2026"
             page.select(".govuk-task-list__item").size() mustBe (if (regime == CRS) 1 else 4)
@@ -198,14 +202,105 @@ class SendAReportControllerSpec extends SpecBase {
 
             status(result) mustBe OK
 
-            val page = org.jsoup.Jsoup.parse(contentAsString(result))
+            val page = Jsoup.parse(contentAsString(result))
 
             page.select("h1").text() mustBe s"Send a $regime report for Example Bank for 2026"
             page.title() must startWith(s"Send a $regime report for the financial institution for 2026")
             page.select(".govuk-task-list__item").size() mustBe (if (regime == CRS) 4 else 6)
             page.select(".govuk-task-list").text() must not include "Controlling persons"
             page.select(".govuk-task-list").text() must not include "Substantial owners"
+
+            val holdersRow = page
+              .select(".govuk-task-list__item")
+              .asScala
+              .find(_.select(".govuk-task-list__name-and-hint").text() == "Account holders")
+              .value
+
+            holdersRow.select(".govuk-task-list__status").text() mustBe "Cannot start yet"
+            holdersRow.select("a").size() mustBe 0
           }
+        }
+    }
+
+    Seq(CRS, FATCA).foreach {
+      regime =>
+        val report    = ReportId(regime, 2026, None, "fi")
+        val accountId = AccountId("80")
+
+        val draft = emptyUserAnswers
+          .withPage(ReportIdPage, report)
+          .withPage(pages.manual.FINamePage()(report), "Example Bank")
+          .withPage(pages.manual.reportdetails.DraftReportTypePage(report), models.TypeOfReport.Information)
+
+        val withIdentifier = draft
+          .withPage(AccountIdPage(accountId)(report), accountId)
+          .withPage(HaveNumberPage(accountId)(report), false)
+          .withPage(IdentifierPage(accountId)(report), "ACCOUNT-IDENTIFIER")
+
+        val withNumber = draft
+          .withPage(AccountIdPage(accountId)(report), accountId)
+          .withPage(HaveNumberPage(accountId)(report), true)
+          .withPage(WhatIsAccountNumberPage(accountId, report), "12345678")
+
+        val withHolder = withIdentifier.withPage(
+          AccountHoldersPage()(report),
+          AccountHolders(
+            None,
+            Map("holder-id" -> AccountHolder(organisationName = Some("Existing holder")))
+          )
+        )
+
+        val withoutAccounts = withHolder.remove(AccountsPage(report)).success.value
+
+        Seq(
+          (
+            "an account identifier is saved but the account is incomplete",
+            withIdentifier,
+            controllers.manual.accountHolders.routes.AccountController.onPageLoad(NormalMode).url
+          ),
+          (
+            "an account number is saved but the account is incomplete",
+            withNumber,
+            controllers.manual.accountHolders.routes.AccountController.onPageLoad(NormalMode).url
+          ),
+          (
+            "all accounts have been removed but an incomplete holder remains",
+            withoutAccounts,
+            controllers.manual.accountHolders.routes.AccountHolderListController.onPageLoad(NormalMode).url
+          )
+        ).foreach {
+          case (scenario, answers, expectedUrl) =>
+            s"must keep Account holders accessible for $regime when $scenario" in {
+              when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(answers)))
+              val application = applicationBuilder(Some(answers)).build()
+
+              running(application) {
+                val result = route(application, FakeRequest(GET, SendAReportController.onPageLoad().url)).value
+
+                status(result) mustBe OK
+
+                val page = Jsoup.parse(contentAsString(result))
+                val rows = page.select(".govuk-task-list__item").asScala
+
+                val holdersRow = rows
+                  .find(_.select(".govuk-task-list__name-and-hint").text() == "Account holders")
+                  .value
+
+                holdersRow.select(".govuk-task-list__status").text() mustBe "Incomplete"
+                holdersRow.select("a").attr("href") mustBe expectedUrl
+
+                val accountsRow = rows
+                  .find(_.select(".govuk-task-list__name-and-hint").text() == "Accounts")
+                  .value
+
+                accountsRow.select(".govuk-task-list__status").text() mustBe "Incomplete"
+
+                val send = page.select(".govuk-task-list").last()
+
+                send.select(".govuk-task-list__status").text() mustBe "Cannot start yet"
+                send.select("a").size() mustBe 0
+              }
+            }
         }
     }
 
@@ -221,7 +316,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(answers)))
       when(service.reportingFIStatus(any(), any())).thenReturn(Completed)
       when(service.accountStatus(any(), any())).thenReturn(Completed)
-      when(service.accountHolderStatus(any(), any(), any())).thenReturn(Completed)
+      when(service.accountHolderStatus(any(), any())).thenReturn(Completed)
       when(service.cpsoStatus(any(), any())).thenReturn(None)
 
       val application = applicationBuilder(Some(answers))
@@ -233,14 +328,14 @@ class SendAReportControllerSpec extends SpecBase {
 
         status(result) mustBe OK
 
-        val page = org.jsoup.Jsoup.parse(contentAsString(result))
+        val page = Jsoup.parse(contentAsString(result))
         val send = page.select(".govuk-task-list").last()
 
         page.select(".govuk-task-list").text() must not include "Controlling persons"
         send.select(".govuk-task-list__status").text() mustBe "Incomplete"
         send.select("a").attr("href") mustBe controllers.routes.UnderConstructionController.onPageLoad().url
 
-        verify(service).accountHolderStatus(answers, report, Completed)
+        verify(service).accountHolderStatus(answers, report)
       }
     }
   }

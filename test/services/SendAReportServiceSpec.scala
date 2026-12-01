@@ -441,54 +441,132 @@ class SendAReportServiceSpec extends SpecBase {
 
     "accountHolderStatus" - {
 
-      "must remain locked until accounts are completed" in {
-        service.accountHolderStatus(emptyUserAnswers, reportId, NotStarted) mustBe CannotStartYet
-        service.accountHolderStatus(emptyUserAnswers, reportId, Incomplete) mustBe CannotStartYet
+      val accountId = AccountId("80")
+
+      val accountWithoutNumberOrIdentifier = emptyUserAnswers
+        .withPage(AccountIdPage(accountId)(reportId), accountId)
+
+      val accountWithIdentifier = accountWithoutNumberOrIdentifier
+        .withPage(HaveNumberPage(accountId)(reportId), false)
+        .withPage(IdentifierPage(accountId)(reportId), "ACCOUNT-IDENTIFIER")
+
+      "must remain locked when no account number, identifier or holders exist" in {
+        service.accountHolderStatus(emptyUserAnswers, reportId) mustBe CannotStartYet
       }
 
-      "must remain locked even when holders are complete and confirmed if accounts are incomplete" in {
-        val answers = userAnswersWithAccountHolder(completeOrgAccountHolder)
-          .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
-
-        service.accountHolderStatus(answers, reportId, Incomplete) mustBe CannotStartYet
+      "must remain locked when an account exists without a number or identifier" in {
+        service.accountHolderStatus(accountWithoutNumberOrIdentifier, reportId) mustBe CannotStartYet
       }
 
-      "must show Incomplete once accounts are completed when no holders exist" in {
-        service.accountHolderStatus(emptyUserAnswers, reportId, Completed) mustBe Incomplete
+      "must remain locked when the account number and identifier are blank" in {
+        val answers = accountWithoutNumberOrIdentifier
+          .withPage(WhatIsAccountNumberPage(accountId, reportId), " ")
+          .withPage(IdentifierPage(accountId)(reportId), " ")
+
+        service.accountHolderStatus(answers, reportId) mustBe CannotStartYet
       }
 
-      "must show Incomplete when no holders exist despite a saved Yes" in {
+      "must unlock when an identifier is saved even though the account is incomplete" in {
+        service.accountStatus(accountWithIdentifier, reportId) mustBe Incomplete
+        service.accountHolderStatus(accountWithIdentifier, reportId) mustBe Incomplete
+      }
+
+      "must unlock when an account number is saved even though the account is incomplete" in {
+        val answers = accountWithoutNumberOrIdentifier
+          .withPage(HaveNumberPage(accountId)(reportId), true)
+          .withPage(WhatIsAccountNumberPage(accountId, reportId), "12345678")
+
+        service.accountStatus(answers, reportId) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
+      }
+
+      "must remain locked when only a stale holder-completion answer exists" in {
         val answers = emptyUserAnswers
           .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe CannotStartYet
+      }
+
+      "must show Incomplete when an identified account exists but no holders exist despite a saved Yes" in {
+        val answers = accountWithIdentifier
+          .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
+
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
+      }
+
+      "must keep incomplete holders accessible after all accounts are removed" in {
+        val answers = accountWithIdentifier.withPage(
+          AccountHoldersPage()(reportId),
+          AccountHolders(
+            None,
+            Map("holder-id" -> completeOrgAccountHolder.copy(individualOrOrganisation = None))
+          )
+        )
+
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
+
+        val withoutAccounts = answers.remove(AccountsPage(reportId)).success.value
+
+        withoutAccounts.get(AccountsPage(reportId)) mustBe None
+        service.accountHolderStatus(withoutAccounts, reportId) mustBe Incomplete
+      }
+
+      "must keep incomplete holders accessible after the account identifier is removed" in {
+        val answers = accountWithIdentifier.withPage(
+          AccountHoldersPage()(reportId),
+          AccountHolders(
+            None,
+            Map("holder-id" -> completeOrgAccountHolder.copy(individualOrOrganisation = None))
+          )
+        )
+
+        val withoutIdentifier = answers
+          .remove(IdentifierPage(accountId)(reportId))
+          .success
+          .value
+
+        service.accountHolderStatus(withoutIdentifier, reportId) mustBe Incomplete
+      }
+
+      "must keep a holder record without a name accessible when no accounts exist" in {
+        val answers = emptyUserAnswers.withPage(
+          AccountHoldersPage()(reportId),
+          AccountHolders(None, Map("holder-id" -> AccountHolder()))
+        )
+
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
       }
 
       "must show Incomplete when holders are complete but confirmation is unanswered" in {
         val answers = userAnswersWithAccountHolder(completeOrgAccountHolder)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
       }
 
       "must show Incomplete when holders are complete but confirmation is No" in {
         val answers = userAnswersWithAccountHolder(completeOrgAccountHolder)
           .withPage(IsAccountHoldersSectionCompletePage(reportId), false)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
       }
 
-      "must show Completed when holders are complete and confirmation is Yes" in {
-        val answers = userAnswersWithAccountHolder(completeOrgAccountHolder)
+      "must show Completed when holders are complete and confirmation is Yes even if accounts are incomplete" in {
+        val answers = accountWithIdentifier
+          .withPage(
+            AccountHoldersPage()(reportId),
+            AccountHolders(None, Map("holder-id" -> completeOrgAccountHolder))
+          )
           .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Completed
+        service.accountStatus(answers, reportId) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Completed
       }
 
       "must return to Incomplete when a confirmed holder becomes incomplete" in {
         val confirmed = userAnswersWithAccountHolder(completeOrgAccountHolder)
           .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
 
-        service.accountHolderStatus(confirmed, reportId, Completed) mustBe Completed
+        service.accountHolderStatus(confirmed, reportId) mustBe Completed
 
         val updated = confirmed.withPage(
           AccountHoldersPage()(reportId),
@@ -498,7 +576,7 @@ class SendAReportServiceSpec extends SpecBase {
           )
         )
 
-        service.accountHolderStatus(updated, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(updated, reportId) mustBe Incomplete
       }
 
       "must show Incomplete when one of multiple holders is incomplete despite a saved Yes" in {
@@ -515,7 +593,7 @@ class SendAReportServiceSpec extends SpecBase {
           )
           .withPage(IsAccountHoldersSectionCompletePage(reportId), true)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
       }
 
       "must use the confirmation answer for the selected report" in {
@@ -524,7 +602,29 @@ class SendAReportServiceSpec extends SpecBase {
         val answers = userAnswersWithAccountHolder(completeOrgAccountHolder)
           .withPage(IsAccountHoldersSectionCompletePage(otherReport), true)
 
-        service.accountHolderStatus(answers, reportId, Completed) mustBe Incomplete
+        service.accountHolderStatus(answers, reportId) mustBe Incomplete
+      }
+
+      "must not unlock using an account number or identifier from another report" in {
+        val otherReport = reportId.copy(fiId = "other-fi")
+
+        val answers = emptyUserAnswers
+          .withPage(AccountIdPage(accountId)(otherReport), accountId)
+          .withPage(WhatIsAccountNumberPage(accountId, otherReport), "12345678")
+          .withPage(IdentifierPage(accountId)(otherReport), "OTHER-ACCOUNT")
+
+        service.accountHolderStatus(answers, reportId) mustBe CannotStartYet
+      }
+
+      "must not unlock using account holders from another report" in {
+        val otherReport = reportId.copy(fiId = "other-fi")
+
+        val answers = emptyUserAnswers.withPage(
+          AccountHoldersPage()(otherReport),
+          AccountHolders(None, Map("holder-id" -> completeOrgAccountHolder))
+        )
+
+        service.accountHolderStatus(answers, reportId) mustBe CannotStartYet
       }
     }
 

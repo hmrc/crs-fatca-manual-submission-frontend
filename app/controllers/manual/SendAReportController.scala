@@ -64,7 +64,7 @@ class SendAReportController @Inject() (
             ),
             accounts = Option.unless(isNilReport)(accountsStatus),
             accountHolders = Option.unless(isNilReport)(
-              service.accountHolderStatus(request.userAnswers, request.reportId, accountsStatus)
+              service.accountHolderStatus(request.userAnswers, request.reportId)
             ),
             controllingPersons = Option
               .unless(isNilReport)(

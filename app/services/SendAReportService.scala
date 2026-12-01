@@ -22,7 +22,7 @@ import models.viewModels.TaskStatus
 import models.viewModels.TaskStatus.{CannotStartYet, Completed, Incomplete, NotStarted}
 import models.{ReportId, UserAnswers}
 import pages.QuestionPage
-import pages.manual.account.IsAccountsSectionCompletedPage
+import pages.manual.account.{AccountsPage, IsAccountsSectionCompletedPage}
 import pages.manual.accountHolders.{AccountHoldersPage, IsAccountHoldersSectionCompletePage}
 import pages.manual.cpso.IsCpsoSectionCompletePage
 import pages.manual.filercategory.{WhatTypeOfFilerIsSponsorPage, WhatTypeOfFilerPage}
@@ -99,17 +99,30 @@ class SendAReportService @Inject() (
 
   def accountHolderStatus(
     userAnswers: UserAnswers,
-    reportId: ReportId,
-    accountsStatus: TaskStatus
-  ): TaskStatus =
-    if (accountsStatus != Completed) {
-      CannotStartYet
-    } else {
+    reportId: ReportId
+  ): TaskStatus = {
+    val hasAccountNumberOrIdentifier = userAnswers.get(AccountsPage(reportId)).exists {
+      accounts =>
+        accounts.accounts.valuesIterator.exists {
+          account =>
+            account.whatIsAccountNumber.exists(_.trim.nonEmpty) ||
+            account.identifier.exists(_.trim.nonEmpty)
+        }
+    }
+
+    val hasAccountHolders = userAnswers
+      .get(AccountHoldersPage()(reportId))
+      .exists(_.accountHolders.nonEmpty)
+
+    if (hasAccountNumberOrIdentifier || hasAccountHolders) {
       accountHoldersCompleteStatus(userAnswers, reportId) match {
         case NotStarted => Incomplete
         case status     => status
       }
+    } else {
+      CannotStartYet
     }
+  }
 
   def cpsoStatus(userAnswers: UserAnswers, reportId: ReportId): Option[TaskStatus] =
     Option.when(
