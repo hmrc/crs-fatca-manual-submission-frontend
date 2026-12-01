@@ -50,6 +50,11 @@ case class AccountReportForMarshaller(account: AccountType,
 object AccountReportTransformer {
   private type Party = IndividualType | OrgPartyType
 
+  def transformAccountReports(accountReports: Seq[AccountReport], reportId: ReportId) : Either[MappingError, Seq[AccountReportForMarshaller]] =
+    sequence(accountReports.map(
+      accReport => transformAccountReport(accReport, reportId)
+    ))
+
   def transformAccountReport(accountReport: AccountReport, reportId: ReportId): Either[MappingError, AccountReportForMarshaller] =
     for {
       accountType <- transformToAccountType(accountReport.account, reportId)
@@ -245,8 +250,8 @@ object AccountReportTransformer {
 
   private def toIndividualAccountHolder(accountHolder: AccountHolder, reportId: ReportId): Either[MappingError, Party] =
     for {
-      individualName <- accountHolder.individualName.toRight(MissingField("AccountHolder missing address"))
-      address        <- addressOf(accountHolder).toRight(MissingField("AccountHolder missing address"))
+      individualName <- accountHolder.individualName.toRight(MissingField("Missing individualName"))
+      address        <- addressOf(accountHolder).toRight(MissingField("Missing address"))
       residency      <- residencyOf(accountHolder)
       individualType <- reportId.regime match {
         case CRS =>
@@ -304,7 +309,7 @@ object AccountReportTransformer {
     )
 
   private def residencyOf(accountHolder: AccountHolder): Either[MappingError, Seq[TaxResidentInformation]] =
-    accountHolder.taxResidentCountries.filter(_.nonEmpty).toRight(MissingField("AccountHolder missing taxResidentCountries"))
+    accountHolder.taxResidentCountries.filter(_.nonEmpty).toRight(MissingField("Missing taxResidentCountries"))
 
   private def residencyOf(cpso: ControllingOrSubstantialOwner): Either[MappingError, Seq[TaxResidentInformation]] =
     cpso.taxResidentCountries.filter(_.nonEmpty).toRight(MissingField("Missing taxResidentCountries"))

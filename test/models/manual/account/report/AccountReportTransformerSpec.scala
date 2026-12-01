@@ -20,12 +20,12 @@ import base.SpecBase
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.account.*
-import models.manual.accountHolders.AccountHolderTypes.PassiveNonFinancialWithOneOrMoreControllingPerson
+import models.manual.accountHolders.AccountHolderTypes.{OwnerDocumentedForeignFinancialInstitution, PassiveNonFinancialWithOneOrMoreControllingPerson}
 import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
 import models.manual.accountHolders.*
 import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
 import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName as CpsoIndividualName}
-import models.manual.{Payment, TaxResidentInformation}
+import models.manual.{IndividualType, OrgPartyType, Payment, TaxResidentInformation}
 import models.response.Country
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder, AccountId}
@@ -68,8 +68,8 @@ class AccountReportTransformerSpec extends SpecBase {
   private def individualHolder(selfCertification: Option[SelfCertification] = Some(SelfCertification.Yes)): AccountHolder =
     AccountHolder(
       individualOrOrganisation = Some(HolderIndividual),
-      individualName = Some(IndividualName("Thando", "Mafela")),
-      individualDateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1998, 12, 14))),
+      individualName = Some(IndividualName("Test", "Me")),
+      individualDateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1916, 12, 10))),
       individualPlaceOfBirth = Some(IndividualPlaceOfBirth(Some("Leeds"), Some("Yorkshire"), "GB")),
       areTheyBasedInTheUk = Some(false),
       addressNonUk = Some(nonUkAddress),
@@ -80,7 +80,7 @@ class AccountReportTransformerSpec extends SpecBase {
   private def organisationHolder: AccountHolder =
     AccountHolder(
       individualOrOrganisation = Some(HolderOrganisation),
-      organisationName = Some("Alpha Holdings"),
+      organisationName = Some("Test Holdings"),
       accountHolderType = Some(PassiveNonFinancialWithOneOrMoreControllingPerson),
       areTheyBasedInTheUk = Some(false),
       addressNonUk = Some(nonUkAddress),
@@ -112,11 +112,12 @@ class AccountReportTransformerSpec extends SpecBase {
     )
 
   private def transform(
+     account:Account = account(),
     accountHolders: Seq[AccountHolder] = Seq.empty,
     cpsos: Seq[ControllingOrSubstantialOwner] = Seq.empty,
     reportId: ReportId = reportId
   ): Either[MappingError, AccountReportForMarshaller] =
-    AccountReportTransformer.transformAccountReport(AccountReport(account(), accountHolders, cpsos), reportId)
+    AccountReportTransformer.transformAccountReport(AccountReport(account, accountHolders, cpsos), reportId)
 
   "AccountReportTransformer" - {
     "account" - {
@@ -154,6 +155,229 @@ class AccountReportTransformerSpec extends SpecBase {
           Payment(PaymentType.CRSInterest, AccountPaymentsAmount(Currency("GBP", "Pound"), "10"))
         )
       }
+
+      "must fail when an  CRS account has no isUndocumented" in {
+        transform(account = account().copy(isUndocumentedAccount = None)) mustBe
+          Left(MissingField("Missing isUndocumented"))
+      }
+
+      "must fail when an  CRS account has no isDormant" in {
+        transform(account = account().copy(isDormantAccount = None)) mustBe
+          Left(MissingField("Missing isDormant"))
+      }
+
+      "must fail when an  CRS account has no accountClosed" in {
+        transform(account = account().copy(accountClosed = None)) mustBe
+          Left(MissingField("Missing isClosed"))
+      }
+
+      "must fail when an  CRS account has no whatAccountType" in {
+        transform(account = account().copy(whatAccountType = None)) mustBe
+          Left(MissingField("Missing accountType"))
+      }
+
+      "must fail when an  CRS account has no wasAccountOpen" in {
+        transform(account = account().copy(wasAccountOpen = None)) mustBe
+          Left(MissingField("Missing wasAccountOpen"))
+      }
+
+      "must fail when an individual CRS account has no whatWasTheAccountBalance" in {
+        transform(account = account().copy(whatWasTheAccountBalance = None)) mustBe
+          Left(MissingField("Missing whatWasTheAccountBalance"))
+      }
+
+      "must fail when an  CRS account has no haveNumber" in {
+        transform(account = account().copy(haveNumber = None)) mustBe
+          Left(MissingField("Missing haveNumber"))
+      }
+
+      "must fail when an  Fatca account has no accountClosed" in {
+        transform(account = account().copy(accountClosed = None), reportId = fatcaReportId) mustBe
+          Left(MissingField("Missing isClosed"))
+      }
+
+      "must fail when an  Fatca account has no whatIsAccountNumber" in {
+        transform(account = account().copy(whatIsAccountNumber = None), reportId = fatcaReportId) mustBe
+          Left(MissingField("Missing whatIsAccountNumber"))
+      }
+
+      "must fail when an  Fatca account has no accountPayments" in {
+        transform(account = account().copy(accountPayments = None), reportId = fatcaReportId) mustBe
+          Left(MissingField("accountPayments missing"))
+      }
+
+
     }
+
+    "account-holder and cpsos" - {
+      "must map an individual CRS account holder to CrsIndividualAccountHolder" in {
+        val result = transform(accountHolders = Seq(individualHolder()))
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.individualAccountHolders mustBe Seq(
+          IndividualType.CrsIndividualAccountHolder(
+            individualName = IndividualName("Test", "Me"),
+            dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1916, 12, 10))),
+            placeOfBirth = Some(IndividualPlaceOfBirth(Some("Leeds"), Some("Yorkshire"), "GB")),
+            address = nonUkAddress,
+            residency = Seq(residency),
+            reportId = reportId,
+            interestTypes = Seq.empty,
+            selfCert = SelfCertification.Yes
+          )
+        )
+        result.orgAccountHolders mustBe empty
+      }
+
+      "must map an organisation CRS account holder to CrsAccountHolder with its interest types" in {
+        val result = transform(accountHolders = Seq(organisationHolder))
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.orgAccountHolders mustBe Seq(
+          OrgPartyType.CrsAccountHolder(
+            name = "Test Holdings",
+            address = nonUkAddress,
+            residency = Seq(residency),
+            reportId = reportId,
+            accountHolderType = OrganisationCrs.PassiveWithMultiplePersons,
+            interestTypes = Seq(EquityInterestType.BeneficiaryOfTrust),
+            selfCert = SelfCertification.Yes
+          )
+        )
+        result.individualAccountHolders mustBe empty
+      }
+
+      "must keep every controlling person type of a CP-SO" in {
+        val result = transform(
+          cpsos = Seq(individualCpso(Seq(ControllingPersonType.OwnershipOfLegalPerson, ControllingPersonType.OtherMeansOfControl)))
+        ).getOrElse(fail("expected the account report to be mapped"))
+
+        val cpso = result.individualCpsos.collectFirst {
+          case controllingPerson: IndividualType.ControllingPerson => controllingPerson
+        }.value
+
+        cpso.cpTypes mustBe Seq(ControllingPersonType.OwnershipOfLegalPerson, ControllingPersonType.OtherMeansOfControl)
+        cpso.selfCert mustBe CpsoSelfCertification.Yes
+        cpso.address mustBe ukAddress
+      }
+
+      "must map an organisation CP-SO to SubstantialOwner" in {
+        val result = transform(cpsos = Seq(organisationCpso))
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.orgCpsos mustBe Seq(
+          OrgPartyType.SubstantialOwner(
+            name = "Test me Ltd",
+            address = nonUkAddress,
+            residency = Seq(residency),
+            reportId = reportId
+          )
+        )
+        result.individualCpsos mustBe empty
+      }
+
+      "must partition a mixed set of account holders and CP-SOs" in {
+        val result = transform(
+          accountHolders = Seq(individualHolder(), organisationHolder),
+          cpsos = Seq(individualCpso(), organisationCpso)
+        ).getOrElse(fail("expected the account report to be mapped"))
+
+        result.individualAccountHolders.length mustBe 1
+        result.orgAccountHolders.length mustBe 1
+        result.individualCpsos.length mustBe 1
+        result.orgCpsos.length mustBe 1
+      }
+
+      "must map an individual FATCA account holder to FatcaIndividualAccountHolder without a self certification" in {
+        val result = transform(accountHolders = Seq(individualHolder(selfCertification = None)), reportId = fatcaReportId)
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.individualAccountHolders mustBe Seq(
+          IndividualType.FatcaIndividualAccountHolder(
+            individualName = IndividualName("Test", "Me"),
+            dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1916, 12, 10))),
+            placeOfBirth = Some(IndividualPlaceOfBirth(Some("Leeds"), Some("Yorkshire"), "GB")),
+            address = nonUkAddress,
+            residency = Seq(residency),
+            reportId = fatcaReportId
+          )
+        )
+      }
+
+      "must map an organisation FATCA account holder to FatcaAccountHolder" in {
+        val result = transform(
+          accountHolders = Seq(
+            organisationHolder.copy(accountHolderType = Some(OwnerDocumentedForeignFinancialInstitution), equityInterestType = None)
+          ),
+          reportId = fatcaReportId
+        ).getOrElse(fail("expected the account report to be mapped"))
+
+        result.orgAccountHolders mustBe Seq(
+          OrgPartyType.FatcaAccountHolder(
+            name = "Test Holdings",
+            address = nonUkAddress,
+            residency = Seq(residency),
+            reportId = fatcaReportId,
+            accountHolderType = OrganisationFatca.OwnerDocumented
+          )
+        )
+      }
+
+      "must map an individual FATCA CP-SO to SubstantialOwner" in {
+        val result = transform(cpsos = Seq(individualCpso()), reportId = fatcaReportId)
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.individualCpsos mustBe Seq(
+          IndividualType.SubstantialOwner(
+            individualName = CpsoIndividualName("Test", "Me"),
+            dateOfBirth = None,
+            placeOfBirth = None,
+            address = ukAddress,
+            residency = Seq(residency),
+            reportId = fatcaReportId
+          )
+        )
+      }
+
+      "must fail when an individual CRS account holder has no self certification" in {
+        transform(accountHolders = Seq(individualHolder(selfCertification = None))) mustBe
+          Left(MissingField("Missing selfCertification"))
+      }
+
+      "must fail when an individual CRS account holder has no individualName" in {
+        transform(accountHolders = Seq(individualHolder().copy(individualName = None))) mustBe
+          Left(MissingField("Missing individualName"))
+      }
+
+      "must fail when an individual CRS account holder has no address" in {
+        transform(accountHolders = Seq(individualHolder().copy(addressNonUk = None))) mustBe
+          Left(MissingField("Missing address"))
+      }
+
+      "must fail when an account holder has no tax resident countries" in {
+        transform(accountHolders = Seq(individualHolder().copy(taxResidentCountries = None))) mustBe
+          Left(MissingField("Missing taxResidentCountries"))
+      }
+    }
+
+    "transformList of reports" - {
+      "must return an empty result when there are no account reports" in {
+        AccountReportTransformer.transformAccountReports(Seq.empty, reportId) mustBe Right(Seq.empty)
+      }
+
+      "must transform a given list of account reports" in {
+        val reports = Seq(
+          AccountReport(account("49"), Seq(individualHolder()), Seq.empty),
+          AccountReport(account("76"), Seq(individualHolder()), Seq.empty)
+        )
+
+        val result = AccountReportTransformer.transformAccountReports(reports, reportId).getOrElse(fail("expected the reports to be mapped"))
+
+        result.length mustBe 2
+        result.foreach(_.individualAccountHolders.length mustBe 1)
+      }
+
+    }
+
   }
 }

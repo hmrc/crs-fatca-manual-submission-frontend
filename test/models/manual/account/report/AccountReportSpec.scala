@@ -149,10 +149,10 @@ class AccountReportSpec extends SpecBase {
     }
 
     "must only include the CP-SOs of the account holders linked to that account" in {
-      val individualHolder   = accountHolder("Thando Mafela")
-      val organisationHolder = accountHolder("Alpha Holdings")
-      val organisationCpso   = cpso("Constance")
-      val individualCpso     = cpso("Thando Junior")
+      val individualHolder   = accountHolder("Test User 1")
+      val organisationHolder = accountHolder("Test Holdings")
+      val organisationCpso   = cpso("Test Holdings 2")
+      val individualCpso     = cpso("Test User 2")
 
       val answers = answersWith(
         accounts = Seq(account("49"), account("76")),
@@ -174,13 +174,13 @@ class AccountReportSpec extends SpecBase {
       val result = AccountReport.accountReports(answers, reportId)
 
       result.find(_.account.accountId == AccountId("49")).map(_.accountHolders.map(_.getName())) mustBe
-        Some(Seq("Alpha Holdings"))
+        Some(Seq("Test Holdings"))
       result.find(_.account.accountId == AccountId("49")).map(_.cpsos.map(_.name)) mustBe
-        Some(Seq("Constance Holder"))
+        Some(Seq("Test Holdings 2 Holder"))
       result.find(_.account.accountId == AccountId("76")).map(_.accountHolders.map(_.getName())) mustBe
-        Some(Seq("Thando Mafela"))
+        Some(Seq("Test User 1"))
       result.find(_.account.accountId == AccountId("76")).map(_.cpsos.map(_.name)) mustBe
-        Some(Seq("Thando Junior Holder"))
+        Some(Seq("Test User 2 Holder"))
     }
 
     "must return an account that has no account holder with empty details" in {

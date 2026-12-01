@@ -69,20 +69,19 @@ class RemoveAccountHolderControllerSpec extends SpecBase with MockitoSugar {
       currentCpsoId = Some(linkedCpsoId),
       cpsos = Map(
         linkedCpsoId.value ->
-          ControllingOrSubstantialOwner(Some(Seq(accountHolderId.value)), Some(IndividualName("Thando", "Mafela")), None),
+          ControllingOrSubstantialOwner(Some(Seq(accountHolderId.value)), Some(IndividualName("Another", "Person")), None),
         unlinkedCpsoId.value ->
           ControllingOrSubstantialOwner(Some(Seq("99")), Some(IndividualName("Another", "Owner")), None)
       )
     )
-
-  /** A CP-SO shared by the account holder being removed and a second one, `37`. */
+  
   private def ownersSharedWithAnotherAccountHolder: ControllingOrSubstantialOwners =
     ControllingOrSubstantialOwners(
       currentCpsoId = Some(sharedCpsoId),
       cpsos = Map(
         sharedCpsoId.value -> ControllingOrSubstantialOwner(
           Some(Seq(accountHolderId.value, otherAccountHolderId.value)),
-          Some(IndividualName("Thando", "Mafela")),
+          Some(IndividualName("Another", "Person")),
           None
         )
       )
@@ -229,7 +228,7 @@ class RemoveAccountHolderControllerSpec extends SpecBase with MockitoSugar {
         val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
         verify(mockRepository).set(captor.capture())(any())
 
-        captor.getValue.get(CPSOPage(linkedCpsoId)) mustBe Some(ControllingOrSubstantialOwner(Some(List()), Some(IndividualName("Thando", "Mafela")), None))
+        captor.getValue.get(CPSOPage(linkedCpsoId)) mustBe Some(ControllingOrSubstantialOwner(Some(List()), Some(IndividualName("Another", "Person")), None))
         captor.getValue.get(CPSOPage(unlinkedCpsoId)) must not be empty
         captor.getValue.get(CurrentCPSOIdPage()) mustBe Some(CPSOId("80"))
       }
