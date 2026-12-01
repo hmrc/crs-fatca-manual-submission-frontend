@@ -48,8 +48,8 @@ object XmlMarshaller {
         .map(
           taxId =>
             <sfa:TIN issuedBy={residency.country.code}>
-          {taxId}
-        </sfa:TIN>
+              {taxId}
+            </sfa:TIN>
               .copy(prefix = repId.getChildPrefix(true), label = repId.tinLabel)
         )
         .getOrElse(NodeSeq.Empty)
@@ -77,8 +77,8 @@ object XmlMarshaller {
       address.county
         .map(
           coun => <sfa:DistrictName>
-        {coun}
-      </sfa:DistrictName>
+              {coun}
+            </sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }<sfa:PostCode>
@@ -105,16 +105,16 @@ object XmlMarshaller {
       address.addressLine4
         .map(
           reg => <sfa:DistrictName>
-        {reg}
-      </sfa:DistrictName>
+              {reg}
+            </sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }{
       address.postcode
         .map(
           postCode => <sfa:PostCode>
-        {postCode}
-      </sfa:PostCode>
+              {postCode}
+            </sfa:PostCode>
         )
         .getOrElse(NodeSeq.Empty)
     }<sfa:City>
@@ -129,17 +129,17 @@ object XmlMarshaller {
   private def filerCategoryToXml(filer: String): NodeSeq =
     <ftc:FilerCategory>{filer}</ftc:FilerCategory>
 
-  private def crsAccountHolderToXml(selfCertification: SelfCertification, interestType: Option[EquityInterestType]): NodeSeq =
-    <crs:SelfCert>
-        {selfCertification.toString}
-      </crs:SelfCert> ++
-      interestType
-        .map(
-          intType => <crs:EquityInterestType>
+  // CrsXML_v3.0.xsd AccountHolder_Type: EquityInterestType*, SelfCert, then Individual | (Organisation + AcctHolderType)
+  private def crsAccountHolderToXml(selfCertification: SelfCertification, interestTypes: Seq[EquityInterestType]): NodeSeq =
+    NodeSeq.fromSeq(
+      interestTypes.map(
+        intType => <crs:EquityInterestType>
           {intType.xmlValue}
         </crs:EquityInterestType>
-        )
-        .getOrElse(NodeSeq.Empty)
+      )
+    ) ++ <crs:SelfCert>
+      {selfCertification.toString}
+    </crs:SelfCert>
 
   private def accountHolderToXml(accountHolderType: String, reportId: ReportId): NodeSeq =
     <ftc:AcctHolderType>
@@ -155,7 +155,7 @@ object XmlMarshaller {
     val orgName         = <sfa:Name>{organisation.name}</sfa:Name>.copy(prefix = organisation.reportId.getChildPrefix(true))
     val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, organisation.reportId)))
     val additionalInfo = organisation match {
-      case ah: CrsAccountHolder     => accountHolderToXml(ah.accountHolderType.toString, ah.reportId) ++ crsAccountHolderToXml(ah.selfCert, ah.interestType)
+      case ah: CrsAccountHolder     => accountHolderToXml(ah.accountHolderType.toString, ah.reportId) ++ crsAccountHolderToXml(ah.selfCert, ah.interestTypes)
       case ah: FatcaAccountHolder   => accountHolderToXml(ah.accountHolderType.toString, ah.reportId)
       case fi: ReportingFIWithFiler => filerCategoryToXml(fi.filerCategory.xmlValue)
       case sponsor: Sponsor         => filerCategoryToXml(sponsor.filerCategory.xmlValue)
@@ -187,42 +187,46 @@ object XmlMarshaller {
         birthDate
           .map(
             birth => <sfa:BirthDate>
-        {birth.toString}
-      </sfa:BirthDate>
+              {birth.toString}
+            </sfa:BirthDate>
           )
           .getOrElse(NodeSeq.Empty)
       }{
         city
           .map(
             cityOfBirth => <sfa:City>
-        {cityOfBirth.city}
-      </sfa:City>
+              {cityOfBirth.city}
+            </sfa:City>
           )
           .getOrElse(NodeSeq.Empty)
       }{
         region
           .map(
             citySubEntity => <sfa:CitySubEntity>
-        {citySubEntity.region}
-      </sfa:CitySubEntity>
+              {citySubEntity.region}
+            </sfa:CitySubEntity>
           )
           .getOrElse(NodeSeq.Empty)
       }{
         country
           .map(
             countOfBirth => <sfa:CountryInfo>
-        <sfa:CountryCode>
-          {countOfBirth.country}
-        </sfa:CountryCode>
-      </sfa:CountryInfo>
+              <sfa:CountryCode>
+                {countOfBirth.country}
+              </sfa:CountryCode>
+            </sfa:CountryInfo>
           )
           .getOrElse(NodeSeq.Empty)
       }
       </sfa:BirthInfo>.withPrefixRecursive(newPrefix = reportId.getChildPrefix(true))
     } else NodeSeq.Empty
 
-  private def createCPInfo(selfCert: CpsoSelfCertification, cpType: ControllingPersonType): NodeSeq =
-    <crs:CtrlgPersonType>{cpType.xmlValue}</crs:CtrlgPersonType>
+  private def createCPInfo(selfCert: CpsoSelfCertification, cpTypes: Seq[ControllingPersonType]): NodeSeq =
+    NodeSeq.fromSeq(
+      cpTypes.map(
+        cpType => <crs:CtrlgPersonType>{cpType.xmlValue}</crs:CtrlgPersonType>
+      )
+    ) ++
       <crs:SelfCert>{selfCert.toString}</crs:SelfCert>
 
   def toIndividualType(individual: IndividualType): Elem = {
@@ -235,8 +239,8 @@ object XmlMarshaller {
     val birthInfo       = createBirthInfo(individual.reportId, individual.birthDate, individual.country, individual.city, individual.region)
     val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, individual.reportId)))
     val additionalInformation = individual match {
-      case ind: CrsIndividualAccountHolder => crsAccountHolderToXml(ind.selfCert, ind.interestType)
-      case ind: ControllingPerson          => createCPInfo(ind.selfCert, ind.cpType)
+      case ind: CrsIndividualAccountHolder => crsAccountHolderToXml(ind.selfCert, ind.interestTypes)
+      case ind: ControllingPerson          => createCPInfo(ind.selfCert, ind.cpTypes)
       case _                               => NodeSeq.Empty
     }
     val baseIndividual = wrapElement("Individual", individual.reportId)(individualName ++ addressFix ++ taxIds ++ birthInfo)
@@ -263,7 +267,7 @@ object XmlMarshaller {
           <crs:AccountNumber AcctNumberType={numType.xmlValue} UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={
             account.isClosed.toString
           } DormantAccount={account.isDormant.toString}>
-        {account.accountIdentifier.id}</crs:AccountNumber>
+            {account.accountIdentifier.id}</crs:AccountNumber>
       )
       .getOrElse(<crs:AccountNumber UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={account.isClosed.toString} DormantAccount={
         account.isDormant.toString
@@ -278,7 +282,7 @@ object XmlMarshaller {
     val maybeJoint = account.howManyJointHolders
       .map(
         holders => <crs:JointAccount><crs:Number>
-      {holders}</crs:Number></crs:JointAccount>
+          {holders}</crs:Number></crs:JointAccount>
       )
       .getOrElse(NodeSeq.Empty)
     accountNumber ++ ddProcedureAndBalance ++ typeAndBalance ++ maybeJoint
@@ -292,7 +296,7 @@ object XmlMarshaller {
       .getOrElse(<ftc:AccountNumber>{ac.accountNumber}</ftc:AccountNumber>) ++ <ftc:AccountClosed>
       {ac.isClosed}</ftc:AccountClosed>.flatMap(
       _ ++ <ftc:AccountBalance currCode={ac.balance.currency.code}>
-      {ac.balance.amount}</ftc:AccountBalance>
+        {ac.balance.amount}</ftc:AccountBalance>
         ++ ac.payments.flatMap(
           payment => createPaymentType(payment, reportId)
         )

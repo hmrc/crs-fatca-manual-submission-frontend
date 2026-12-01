@@ -26,7 +26,7 @@ import models.manual.account.PaymentType.CRSDividends
 import models.manual.account.WhatAccountType.Depository
 import models.manual.account.{AccountNumber, AccountPaymentsAmount}
 import models.manual.accountHolders.*
-import models.manual.accountHolders.EquityInterestType.{BeneficiaryEquivalent, SettlorOfTrust}
+import models.manual.accountHolders.EquityInterestType.{BeneficiaryEquivalent, SettlorOfTrust, TrusteeOfTrust}
 import models.manual.accountHolders.OrganisationCrs.PassiveWithMultiplePersons
 import models.manual.accountHolders.OrganisationFatca.OwnerDocumented
 import models.manual.accountHolders.SelfCertification.{NotReported, Yes}
@@ -46,11 +46,11 @@ import scala.xml.{Elem, NodeSeq}
 class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
   val nonUkAddress = AddressNonUk(addressLine1 = "Middle of nowhere",
-                                  addressLine2 = None,
-                                  addressLine3 = "bad place",
-                                  addressLine4 = None,
-                                  postcode = Some("Hell22"),
-                                  country = "HE"
+    addressLine2 = None,
+    addressLine3 = "bad place",
+    addressLine4 = None,
+    postcode = Some("Hell22"),
+    country = "HE"
   )
   val residency: TaxResidentInformation = TaxResidentInformation(Country("GB", "United Kingdom"), taxIdentifierNumber = Some("12345"))
   val ukAddress = UkAddress(addressLine1 = "line1", addressLine2 = None, city = "Bradford", county = None, postcode = "D17", country = "UK")
@@ -62,7 +62,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     address = ukAddress,
     residency = Seq.empty,
     reportId = reportId,
-    interestType = Some(SettlorOfTrust),
+    interestTypes = Seq(SettlorOfTrust),
     selfCert = NotReported
   )
 
@@ -82,7 +82,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     address = ukAddress,
     residency = Seq.empty,
     reportId = reportId,
-    cpType = OwnershipOfLegalPerson,
+    cpTypes = Seq(OwnershipOfLegalPerson),
     selfCert = selfCert
   )
 
@@ -240,14 +240,19 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     "crsAccountHolderToXml" - {
       val crsAccountHolderToXml = PrivateMethod[NodeSeq](Symbol("crsAccountHolderToXml"))
       "must create account holder type when Equity type is provided" in {
-        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Some(SettlorOfTrust))
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Seq(SettlorOfTrust))
         result.head.prefix mustEqual "crs"
         result.size mustEqual 2
-        result.head.text.trim mustEqual Yes.toString
-        result.last.text.trim mustEqual SettlorOfTrust.xmlValue
+        result.head.text.trim mustEqual SettlorOfTrust.xmlValue
+        result.last.text.trim mustEqual Yes.toString
+      }
+      "must create one equity interest type per provided type" in {
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Seq(SettlorOfTrust, TrusteeOfTrust))
+        result.size mustEqual 3
+        result.map(_.text.trim) mustEqual Seq(SettlorOfTrust.xmlValue, TrusteeOfTrust.xmlValue, Yes.toString)
       }
       "must create account holder type when Equity type is NOT provided" in {
-        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(NotReported, None)
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(NotReported, Seq.empty)
         result.head.prefix mustEqual "crs"
         result.size mustEqual 1
         result.head.text.trim mustEqual NotReported.toString
@@ -326,7 +331,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       val createCPInfo = PrivateMethod[NodeSeq](Symbol("createCPInfo"))
       "must create controlling person type and self cert when called" in {
         val yes    = models.manual.cpso.CpsoSelfCertification.Yes
-        val result = XmlMarshaller invokePrivate createCPInfo(yes, SeniorManagingOfficial)
+        val result = XmlMarshaller invokePrivate createCPInfo(yes, Seq(SeniorManagingOfficial))
         result.head.prefix mustEqual "crs"
         result.size mustEqual 2
         result.last.text.trim mustEqual yes.toString
@@ -343,7 +348,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           residency = Seq(residency),
           reportId = reportId,
           accountHolderType = PassiveWithMultiplePersons,
-          interestType = Some(BeneficiaryEquivalent),
+          interestTypes = Seq(BeneficiaryEquivalent),
           selfCert = Yes
         )
 
@@ -371,7 +376,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           residency = Seq(residency),
           reportId = reportId,
           accountHolderType = PassiveWithMultiplePersons,
-          interestType = None,
+          interestTypes = Seq.empty,
           selfCert = Yes
         )
 
