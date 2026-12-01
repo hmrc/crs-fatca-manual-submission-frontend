@@ -74,15 +74,15 @@ object AccountReportTransformer {
       } else List.empty
     )
 
-  private def toCrsAccount(account: Account): Either[MappingError, AccountType] = {
+  private def toCrsAccount(account: Account): Either[MappingError, AccountType] =
     for {
-      isUndocumented <- account.isUndocumentedAccount.toRight(MissingField("Missing isUndocumented"))
-      isDormant <- account.isDormantAccount.toRight(MissingField("Missing isDormant"))
-      isClosed <- account.accountClosed.toRight(MissingField("Missing isClosed"))
-      accountType <- account.whatAccountType.toRight(MissingField("Missing accountType"))
-      wasAccountOpen <- account.wasAccountOpen.toRight(MissingField("Missing wasAccountOpen"))
+      isUndocumented           <- account.isUndocumentedAccount.toRight(MissingField("Missing isUndocumented"))
+      isDormant                <- account.isDormantAccount.toRight(MissingField("Missing isDormant"))
+      isClosed                 <- account.accountClosed.toRight(MissingField("Missing isClosed"))
+      accountType              <- account.whatAccountType.toRight(MissingField("Missing accountType"))
+      wasAccountOpen           <- account.wasAccountOpen.toRight(MissingField("Missing wasAccountOpen"))
       whatWasTheAccountBalance <- account.whatWasTheAccountBalance.toRight(MissingField("Missing whatWasTheAccountBalance"))
-      haveAccNumber <- account.haveNumber.toRight(MissingField("Missing haveNumber"))
+      haveAccNumber            <- account.haveNumber.toRight(MissingField("Missing haveNumber"))
       accountIdentifier <-
         if (haveAccNumber) account.whatIsAccountNumber.toRight(MissingField("Missing whatIsAccountNumber"))
         else account.identifier.toRight(MissingField("Missing identifier"))
@@ -108,6 +108,5 @@ object AccountReportTransformer {
           .toList
       } else List.empty
     )
-  }
 
 }
