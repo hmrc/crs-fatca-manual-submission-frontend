@@ -46,11 +46,11 @@ import scala.xml.{Elem, NodeSeq}
 class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
   val nonUkAddress = AddressNonUk(addressLine1 = "Middle of nowhere",
-    addressLine2 = None,
-    addressLine3 = "bad place",
-    addressLine4 = None,
-    postcode = Some("Hell22"),
-    country = "HE"
+                                  addressLine2 = None,
+                                  addressLine3 = "bad place",
+                                  addressLine4 = None,
+                                  postcode = Some("Hell22"),
+                                  country = "HE"
   )
   val residency: TaxResidentInformation = TaxResidentInformation(Country("GB", "United Kingdom"), taxIdentifierNumber = Some("12345"))
   val ukAddress = UkAddress(addressLine1 = "line1", addressLine2 = None, city = "Bradford", county = None, postcode = "D17", country = "UK")
