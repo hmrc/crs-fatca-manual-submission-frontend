@@ -622,7 +622,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               residency = Seq(residency),
               reportId = reportId,
               accountHolderType = PassiveWithMultiplePersons,
-              interestType = Some(BeneficiaryEquivalent),
+              interestTypes = Seq(BeneficiaryEquivalent),
               selfCert = Yes
             )
 

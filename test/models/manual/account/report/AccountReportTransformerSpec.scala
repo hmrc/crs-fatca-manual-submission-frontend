@@ -17,20 +17,19 @@
 package models.manual.account.report
 
 import base.SpecBase
-import models.{AccountBalance, AddressNonUk, Currency, NumberType, ReportId, UkAddress}
-import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
-import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
-import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName as CpsoIndividualName}
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
-import models.manual.{Payment, TaxResidentInformation}
-import models.manual.account.{AccountNumber, AccountPayment, AccountPaymentsAmount, PaymentType, WasAccountOpen, WhatAccountType}
+import models.manual.account.*
 import models.manual.accountHolders.AccountHolderTypes.PassiveNonFinancialWithOneOrMoreControllingPerson
-import models.manual.accountHolders.{EquityInterestType, EquityInterestTypes, IndividualDateOfBirth, IndividualName, IndividualPlaceOfBirth, SelfCertification}
-import models.manual.cpso.ControllingPersonType
+import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
+import models.manual.accountHolders.*
+import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
+import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName as CpsoIndividualName}
+import models.manual.{Payment, TaxResidentInformation}
 import models.response.Country
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder, AccountId}
+import models.{AccountBalance, AddressNonUk, Currency, NumberType, ReportId, UkAddress}
 
 import java.time.LocalDate
 

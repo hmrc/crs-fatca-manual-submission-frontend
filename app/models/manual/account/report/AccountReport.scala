@@ -16,7 +16,6 @@
 
 package models.manual.account.report
 
-import models.manual.account.report.{AccountReport, AccountReportGrouping}
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
 import models.{ReportId, UserAnswers}
