@@ -117,7 +117,7 @@ class AccountReportSpec extends SpecBase {
         accountHoldersByCpso = Map(CPSOId("29") -> Set(AccountHolderId("98")))
       )
 
-      val result = AccountReport.accountReports(answers)
+      val result = AccountReport.accountReports(answers, reportId)
 
       result.map(_.account) mustBe Seq(theAccount)
       result.flatMap(_.accountHolders.map(_.getName())) mustBe Seq("Alpha Holdings")
@@ -138,7 +138,7 @@ class AccountReportSpec extends SpecBase {
         accountHoldersByCpso = Map(CPSOId("29") -> Set(AccountHolderId("98")))
       )
 
-      val result = AccountReport.accountReports(answers)
+      val result = AccountReport.accountReports(answers, reportId)
 
       result.map(_.account) must contain theSameElementsAs Seq(firstAccount, secondAccount)
       result.foreach {
@@ -171,7 +171,7 @@ class AccountReportSpec extends SpecBase {
         )
       )
 
-      val result = AccountReport.accountReports(answers)
+      val result = AccountReport.accountReports(answers, reportId)
 
       result.find(_.account.accountId == AccountId("49")).map(_.accountHolders.map(_.getName())) mustBe
         Some(Seq("Alpha Holdings"))
@@ -191,7 +191,7 @@ class AccountReportSpec extends SpecBase {
         accountHolders = Seq(AccountHolderId("98") -> accountHolder("Alpha Holdings"))
       )
 
-      AccountReport.accountReports(answers) mustBe Seq(
+      AccountReport.accountReports(answers, reportId) mustBe Seq(
         AccountReport(account = theAccount, accountHolders = Seq.empty, cpsos = Seq.empty)
       )
     }
@@ -206,7 +206,7 @@ class AccountReportSpec extends SpecBase {
         accountsByAccountHolder = Map(AccountHolderId("98") -> Set(AccountId("49")))
       )
 
-      AccountReport.accountReports(answers).flatMap(_.accountHolders.map(_.getName())) mustBe Seq("Alpha Holdings")
+      AccountReport.accountReports(answers, reportId).flatMap(_.accountHolders.map(_.getName())) mustBe Seq("Alpha Holdings")
     }
 
     "must not include CP-SOs that are not linked to an account holder" in {
@@ -217,7 +217,7 @@ class AccountReportSpec extends SpecBase {
         cpsos = Seq(CPSOId("29") -> cpso("Constance"))
       )
 
-      AccountReport.accountReports(answers).flatMap(_.cpsos) mustBe Seq.empty
+      AccountReport.accountReports(answers, reportId).flatMap(_.cpsos) mustBe Seq.empty
     }
 
     "must order accounts, account holders and CP-SOs by creation date" in {
@@ -245,7 +245,7 @@ class AccountReportSpec extends SpecBase {
         )
       )
 
-      val result = AccountReport.accountReports(answers)
+      val result = AccountReport.accountReports(answers, reportId)
 
       result.map(_.account.accountId.value) mustBe Seq("99", "76", "49")
       result.find(_.account.accountId == AccountId("49")).map(_.accountHolders.map(_.getName())) mustBe
@@ -255,7 +255,7 @@ class AccountReportSpec extends SpecBase {
     }
 
     "must return no account reports when the report has no accounts" in {
-      AccountReport.accountReports(emptyUserAnswers) mustBe Seq.empty
+      AccountReport.accountReports(emptyUserAnswers, reportId) mustBe Seq.empty
     }
   }
 }

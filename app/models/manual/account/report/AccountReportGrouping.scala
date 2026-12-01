@@ -31,11 +31,6 @@ private[manual] case class GroupedAccount(
   cpsos: Seq[(CPSOId, ControllingOrSubstantialOwner)]
 )
 
-/** The grouping shared by [[AccountReport]] (full details) and [[AccountReportRef]] (ids only).
-  *
-  * A CP-SO is not linked to an account directly: it is linked to one or more account holders (cp-so/<id>/accountHolders), so it belongs to every account that
-  * holds one of those account holders. Accounts, account holders and CP-SOs are ordered by creation date (then id), so the output is deterministic.
-  */
 private[manual] object AccountReportGrouping {
 
   def groupedAccounts(userAnswers: UserAnswers)(implicit reportId: ReportId): Seq[GroupedAccount] = {

@@ -25,10 +25,8 @@ case class AccountReport(account: Account, accountHolders: Seq[AccountHolder], c
 
 object AccountReport {
 
-  // Every account of the report with its full details, the full details of the account holders linked
-  // to it and the full details of their CP-SOs, so building the XML needs no further lookups.
-  //
-  def accountReports(userAnswers: UserAnswers)(implicit reportId: ReportId): Seq[AccountReport] =
+  def accountReports(userAnswers: UserAnswers, reportId: ReportId): Seq[AccountReport] = {
+    implicit val repId: ReportId = reportId
     AccountReportGrouping
       .groupedAccounts(userAnswers)
       .map(
@@ -39,4 +37,5 @@ object AccountReport {
             cpsos = grouped.cpsos.map(_._2)
           )
       )
+  }
 }
