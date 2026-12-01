@@ -74,7 +74,7 @@ class RemoveAccountHolderControllerSpec extends SpecBase with MockitoSugar {
           ControllingOrSubstantialOwner(Some(Seq("99")), Some(IndividualName("Another", "Owner")), None)
       )
     )
-  
+
   private def ownersSharedWithAnotherAccountHolder: ControllingOrSubstantialOwners =
     ControllingOrSubstantialOwners(
       currentCpsoId = Some(sharedCpsoId),

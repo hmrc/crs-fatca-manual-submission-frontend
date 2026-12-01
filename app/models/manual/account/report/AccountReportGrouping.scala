@@ -24,7 +24,6 @@ import pages.manual.account.AccountsPage
 import pages.manual.accountHolders.AccountPage
 import pages.manual.cpso.CpsoAccountHolderIdsPage
 
-/** An account with the account holders linked to it and the CP-SOs of those account holders. */
 private[manual] case class GroupedAccount(
   account: Account,
   accountHolders: Seq[(AccountHolderId, AccountHolder)],
@@ -57,7 +56,6 @@ private[manual] object AccountReportGrouping {
         account => (account.creationDateTime, account.accountId.value)
       )
 
-  /** account -> the account holders that list it, in the order the account holders were added. */
   private def accountHoldersForEachAccount(userAnswers: UserAnswers)(implicit reportId: ReportId): Map[AccountId, Seq[(AccountHolderId, AccountHolder)]] =
     AccountHolders
       .existingAccountHolders(userAnswers)
@@ -82,7 +80,6 @@ private[manual] object AccountReportGrouping {
       .get(AccountPage(reportId, accountHolderId))
       .getOrElse(Set.empty[AccountId])
 
-  /** The CP-SOs linked to any of the given account holders, in creation order. */
   private def cpsosForAccountHolders(
     userAnswers: UserAnswers,
     accountHolderIds: Seq[AccountHolderId]

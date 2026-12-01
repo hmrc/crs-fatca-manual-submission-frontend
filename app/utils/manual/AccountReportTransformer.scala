@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-package models.manual.account.report
+package utils.manual
 
 import models.SubmissionsConstants.CRS
+import models.manual.*
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
+import models.manual.account.report.{AccountReport, AccountReportForMarshaller}
 import models.manual.account.{AccountNumber, AccountPayment}
 import models.manual.accountHolders.AccountHolderTypes.{
   CrsReportablePerson,
@@ -31,7 +33,6 @@ import models.manual.accountHolders.AccountHolderTypes.{
 import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
 import models.manual.accountHolders.{AccountHolderTypes, EquityInterestType, OrganisationCrs, OrganisationFatca}
 import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
-import models.manual.*
 import models.response.Address
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
@@ -40,20 +41,15 @@ import models.{AddressModel, ReportId, UkAddress}
 sealed trait MappingError
 case class MissingField(field: String) extends MappingError
 
-case class AccountReportForMarshaller(account: AccountType,
-                                      individualAccountHolders: Seq[IndividualType] = Seq.empty,
-                                      orgAccountHolders: Seq[OrgPartyType] = Seq.empty,
-                                      individualCpsos: Seq[IndividualType] = Seq.empty,
-                                      orgCpsos: Seq[OrgPartyType] = Seq.empty
-)
-
 object AccountReportTransformer {
   private type Party = IndividualType | OrgPartyType
 
-  def transformAccountReports(accountReports: Seq[AccountReport], reportId: ReportId) : Either[MappingError, Seq[AccountReportForMarshaller]] =
-    sequence(accountReports.map(
-      accReport => transformAccountReport(accReport, reportId)
-    ))
+  def transformAccountReports(accountReports: Seq[AccountReport], reportId: ReportId): Either[MappingError, Seq[AccountReportForMarshaller]] =
+    sequence(
+      accountReports.map(
+        accReport => transformAccountReport(accReport, reportId)
+      )
+    )
 
   def transformAccountReport(accountReport: AccountReport, reportId: ReportId): Either[MappingError, AccountReportForMarshaller] =
     for {

@@ -14,22 +14,34 @@
  * limitations under the License.
  */
 
-package models.manual.account.report
+package utils
 
 import base.SpecBase
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.account.*
-import models.manual.accountHolders.AccountHolderTypes.{OwnerDocumentedForeignFinancialInstitution, PassiveNonFinancialWithOneOrMoreControllingPerson}
-import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
+import models.manual.account.report.{AccountReport, AccountReportForMarshaller}
 import models.manual.accountHolders.*
+import models.manual.accountHolders.AccountHolderTypes.{
+  CrsReportablePerson,
+  NonParticipatingForeignFI,
+  OwnerDocumentedForeignFinancialInstitution,
+  PassiveNFFEWithSubstantial,
+  PassiveNonFinancialEntityThatIsCRSReportable,
+  PassiveNonFinancialWithOneOrMoreControllingPerson,
+  SpecifiedUSPerson
+}
+import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
+import models.manual.accountHolders.OrganisationCrs.{CrsReportable, PassiveCrsPerson, PassiveWithMultiplePersons}
 import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
 import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName as CpsoIndividualName}
 import models.manual.{IndividualType, OrgPartyType, Payment, TaxResidentInformation}
-import models.response.Country
+import models.response.{Address, Country}
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder, AccountId}
 import models.{AccountBalance, AddressNonUk, Currency, NumberType, ReportId, UkAddress}
+import utils.manual.{AccountReportTransformer, MappingError, MissingField}
+import utils.manual.AccountReportTransformer.*
 
 import java.time.LocalDate
 
@@ -112,12 +124,12 @@ class AccountReportTransformerSpec extends SpecBase {
     )
 
   private def transform(
-     account:Account = account(),
+    account: Account = account(),
     accountHolders: Seq[AccountHolder] = Seq.empty,
     cpsos: Seq[ControllingOrSubstantialOwner] = Seq.empty,
     reportId: ReportId = reportId
   ): Either[MappingError, AccountReportForMarshaller] =
-    AccountReportTransformer.transformAccountReport(AccountReport(account, accountHolders, cpsos), reportId)
+    transformAccountReport(AccountReport(account, accountHolders, cpsos), reportId)
 
   "AccountReportTransformer" - {
     "account" - {
@@ -201,12 +213,20 @@ class AccountReportTransformerSpec extends SpecBase {
           Left(MissingField("Missing whatIsAccountNumber"))
       }
 
+      "must fail when an  Fatca account has no identifier" in {
+        transform(account = account().copy(whatIsAccountNumber = None, haveNumber = Some(false)), reportId = fatcaReportId) mustBe
+          Left(MissingField("Missing identifier"))
+      }
+
+      "must fail when crs account has no identifier" in {
+        transform(account = account().copy(whatIsAccountNumber = None, haveNumber = Some(false))) mustBe
+          Left(MissingField("Missing identifier"))
+      }
+
       "must fail when an  Fatca account has no accountPayments" in {
         transform(account = account().copy(accountPayments = None), reportId = fatcaReportId) mustBe
           Left(MissingField("accountPayments missing"))
       }
-
-
     }
 
     "account-holder and cpsos" - {
@@ -230,21 +250,30 @@ class AccountReportTransformerSpec extends SpecBase {
       }
 
       "must map an organisation CRS account holder to CrsAccountHolder with its interest types" in {
-        val result = transform(accountHolders = Seq(organisationHolder))
-          .getOrElse(fail("expected the account report to be mapped"))
-
-        result.orgAccountHolders mustBe Seq(
-          OrgPartyType.CrsAccountHolder(
-            name = "Test Holdings",
-            address = nonUkAddress,
-            residency = Seq(residency),
-            reportId = reportId,
-            accountHolderType = OrganisationCrs.PassiveWithMultiplePersons,
-            interestTypes = Seq(EquityInterestType.BeneficiaryOfTrust),
-            selfCert = SelfCertification.Yes
+        val accountHolderTypes =
+          Seq(
+            (PassiveNonFinancialWithOneOrMoreControllingPerson, OrganisationCrs.PassiveWithMultiplePersons),
+            (CrsReportablePerson, OrganisationCrs.CrsReportable),
+            (PassiveNonFinancialEntityThatIsCRSReportable, OrganisationCrs.PassiveCrsPerson)
           )
-        )
-        result.individualAccountHolders mustBe empty
+        accountHolderTypes.foreach {
+          (input, expected) =>
+            val result = transform(accountHolders = Seq(organisationHolder.copy(accountHolderType = Some(input))))
+              .getOrElse(fail("expected the account report to be mapped"))
+
+            result.orgAccountHolders mustBe Seq(
+              OrgPartyType.CrsAccountHolder(
+                name = "Test Holdings",
+                address = nonUkAddress,
+                residency = Seq(residency),
+                reportId = reportId,
+                accountHolderType = expected,
+                interestTypes = Seq(EquityInterestType.BeneficiaryOfTrust),
+                selfCert = SelfCertification.Yes
+              )
+            )
+            result.individualAccountHolders mustBe empty
+        }
       }
 
       "must keep every controlling person type of a CP-SO" in {
@@ -305,22 +334,34 @@ class AccountReportTransformerSpec extends SpecBase {
       }
 
       "must map an organisation FATCA account holder to FatcaAccountHolder" in {
-        val result = transform(
-          accountHolders = Seq(
-            organisationHolder.copy(accountHolderType = Some(OwnerDocumentedForeignFinancialInstitution), equityInterestType = None)
-          ),
-          reportId = fatcaReportId
-        ).getOrElse(fail("expected the account report to be mapped"))
-
-        result.orgAccountHolders mustBe Seq(
-          OrgPartyType.FatcaAccountHolder(
-            name = "Test Holdings",
-            address = nonUkAddress,
-            residency = Seq(residency),
-            reportId = fatcaReportId,
-            accountHolderType = OrganisationFatca.OwnerDocumented
+        val accountHolderTypes =
+          Seq(
+            (OwnerDocumentedForeignFinancialInstitution, OrganisationFatca.OwnerDocumented),
+            (PassiveNFFEWithSubstantial, OrganisationFatca.Passive),
+            (NonParticipatingForeignFI, OrganisationFatca.NonParticipating),
+            (SpecifiedUSPerson, OrganisationFatca.SpecifiedPerson)
           )
-        )
+
+        accountHolderTypes.foreach {
+          (input, expected) =>
+            val result = transform(
+              accountHolders = Seq(
+                organisationHolder.copy(accountHolderType = Some(input), equityInterestType = None)
+              ),
+              reportId = fatcaReportId
+            ).getOrElse(fail("expected the account report to be mapped"))
+
+            result.orgAccountHolders mustBe Seq(
+              OrgPartyType.FatcaAccountHolder(
+                name = "Test Holdings",
+                address = nonUkAddress,
+                residency = Seq(residency),
+                reportId = fatcaReportId,
+                accountHolderType = expected
+              )
+            )
+        }
+
       }
 
       "must map an individual FATCA CP-SO to SubstantialOwner" in {
@@ -336,6 +377,31 @@ class AccountReportTransformerSpec extends SpecBase {
             residency = Seq(residency),
             reportId = fatcaReportId
           )
+        )
+      }
+
+      "must convert a selected UK address to UkAddress" in {
+        val selected = Address(
+          uprn = None,
+          addressLine1 = "1 Street",
+          addressLine2 = None,
+          addressLine3 = None,
+          addressLine4 = None,
+          town = "Leeds",
+          postCode = Some("LS1 1AA"),
+          country = Country("GB", "United Kingdom")
+        )
+
+        val result = transform(accountHolders = Seq(individualHolder().copy(addressNonUk = None, ukAddressFromSelect = Some(selected))))
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.individualAccountHolders.headOption.value.address mustBe UkAddress(
+          addressLine1 = "1 Street",
+          addressLine2 = None,
+          city = "Leeds",
+          county = None,
+          postcode = "LS1 1AA",
+          country = "GB"
         )
       }
 
@@ -358,11 +424,31 @@ class AccountReportTransformerSpec extends SpecBase {
         transform(accountHolders = Seq(individualHolder().copy(taxResidentCountries = None))) mustBe
           Left(MissingField("Missing taxResidentCountries"))
       }
+
+      "must fail when there is no individualOrOrganisation" in {
+        transform(accountHolders = Seq(individualHolder().copy(individualOrOrganisation = None))) mustBe
+          Left(MissingField("Missing individualOrOrganisation"))
+      }
+
+      "must fail when there is no individualOrOrganisation for cpso" in {
+        transform(cpsos = Seq(individualCpso().copy(individualOrOrganisation = None))) mustBe
+          Left(MissingField("Missing individualOrOrganisation"))
+      }
+
+      "must fail when an organisation CRS account holder has no accountHolderType" in {
+        transform(accountHolders = Seq(organisationHolder.copy(accountHolderType = None))) mustBe
+          Left(MissingField("AccountHolder missing accountHolderType"))
+      }
+
+      "must fail when an organisation Fatca account holder has no accountHolderType" in {
+        transform(accountHolders = Seq(organisationHolder.copy(accountHolderType = None)), reportId = fatcaReportId) mustBe
+          Left(MissingField("AccountHolder missing accountHolderType"))
+      }
     }
 
     "transformList of reports" - {
       "must return an empty result when there are no account reports" in {
-        AccountReportTransformer.transformAccountReports(Seq.empty, reportId) mustBe Right(Seq.empty)
+        transformAccountReports(Seq.empty, reportId) mustBe Right(Seq.empty)
       }
 
       "must transform a given list of account reports" in {
@@ -371,7 +457,7 @@ class AccountReportTransformerSpec extends SpecBase {
           AccountReport(account("76"), Seq(individualHolder()), Seq.empty)
         )
 
-        val result = AccountReportTransformer.transformAccountReports(reports, reportId).getOrElse(fail("expected the reports to be mapped"))
+        val result = transformAccountReports(reports, reportId).getOrElse(fail("expected the reports to be mapped"))
 
         result.length mustBe 2
         result.foreach(_.individualAccountHolders.length mustBe 1)
