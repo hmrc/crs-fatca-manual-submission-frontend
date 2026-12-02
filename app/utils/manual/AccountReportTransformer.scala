@@ -36,7 +36,8 @@ import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual
 import models.response.Address
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
-import models.{AddressModel, ReportId, UkAddress}
+import models.{AddressModel, ReportId}
+import utils.manual.AddressMapping.toUkAddress
 
 sealed trait MappingError
 case class MissingField(field: String) extends MappingError
@@ -285,24 +286,17 @@ object AccountReportTransformer {
   // helper methods
 
   private def addressOf(accountHolder: AccountHolder): Option[AddressModel] =
-    accountHolder.ukAddressManual
-      .orElse(accountHolder.ukAddressFromSelect.map(toUkAddress))
-      .orElse(accountHolder.addressNonUk)
+    if (accountHolder.areTheyBasedInTheUk.contains(true)) {
+      accountHolder.ukAddressManual
+        .orElse(accountHolder.ukAddressFromSelect.map(toUkAddress))
+    } else
+      accountHolder.addressNonUk
 
   private def addressOf(cpso: ControllingOrSubstantialOwner): Option[AddressModel] =
-    cpso.ukAddressManual
-      .orElse(cpso.ukAddressFromSelect.map(toUkAddress))
-      .orElse(cpso.addressNonUk)
-
-  private def toUkAddress(address: Address): UkAddress =
-    UkAddress(
-      addressLine1 = address.addressLine1,
-      addressLine2 = address.addressLine2,
-      city = address.town,
-      county = address.addressLine3,
-      postcode = address.postCode.getOrElse(""),
-      country = address.country.code
-    )
+    if (cpso.areTheyBasedInTheUk.contains(true)) {
+      cpso.ukAddressManual
+        .orElse(cpso.ukAddressFromSelect.map(toUkAddress))
+    } else cpso.addressNonUk
 
   private def residencyOf(accountHolder: AccountHolder): Either[MappingError, Seq[TaxResidentInformation]] =
     accountHolder.taxResidentCountries.filter(_.nonEmpty).toRight(MissingField("Missing taxResidentCountries"))

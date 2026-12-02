@@ -32,7 +32,6 @@ import models.manual.accountHolders.AccountHolderTypes.{
   SpecifiedUSPerson
 }
 import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
-import models.manual.accountHolders.OrganisationCrs.{CrsReportable, PassiveCrsPerson, PassiveWithMultiplePersons}
 import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
 import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName as CpsoIndividualName}
 import models.manual.{IndividualType, OrgPartyType, Payment, TaxResidentInformation}
@@ -40,8 +39,8 @@ import models.response.{Address, Country}
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder, AccountId}
 import models.{AccountBalance, AddressNonUk, Currency, NumberType, ReportId, UkAddress}
-import utils.manual.{AccountReportTransformer, MappingError, MissingField}
 import utils.manual.AccountReportTransformer.*
+import utils.manual.{AccountReportTransformer, MappingError, MissingField}
 
 import java.time.LocalDate
 
@@ -392,8 +391,9 @@ class AccountReportTransformerSpec extends SpecBase {
           country = Country("GB", "United Kingdom")
         )
 
-        val result = transform(accountHolders = Seq(individualHolder().copy(addressNonUk = None, ukAddressFromSelect = Some(selected))))
-          .getOrElse(fail("expected the account report to be mapped"))
+        val result =
+          transform(accountHolders = Seq(individualHolder().copy(areTheyBasedInTheUk = Some(true), addressNonUk = None, ukAddressFromSelect = Some(selected))))
+            .getOrElse(fail("expected the account report to be mapped"))
 
         result.individualAccountHolders.headOption.value.address mustBe UkAddress(
           addressLine1 = "1 Street",

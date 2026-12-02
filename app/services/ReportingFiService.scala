@@ -18,10 +18,10 @@ package services
 
 import com.google.inject.Inject
 import models.SubmissionsConstants.CRS
-import models.manual.{OrgPartyType, TaxResidentInformation}
 import models.manual.OrgPartyType.{ReportingFI, ReportingFIWithFiler}
 import models.manual.filercategory.WhatTypeOfFiler
-import models.response.{AddressDetails, Country, FIDetail, TINDetails}
+import models.manual.{OrgPartyType, TaxResidentInformation}
+import models.response.{AddressDetails, Country, FIDetail}
 import models.{AddressModel, AddressNonUk, ReportId, UserAnswers}
 import pages.manual.filercategory.WhatTypeOfFilerPage
 import pages.manual.sponsor.HaveSponsorPage
