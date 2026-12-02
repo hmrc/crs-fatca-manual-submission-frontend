@@ -169,8 +169,12 @@ object XmlMarshaller {
       case sponsor: Sponsor         => filerCategoryToXml(sponsor.filerCategory.xmlValue)
       case _                        => NodeSeq.Empty
     }
-    val baseOrg: NodeSeq = wrapElement("Organisation", organisation.reportId)(taxIds ++ orgName ++ addressFix)
-    wrapElement(organisation.xmlElementName, organisation.reportId)(baseOrg ++ additionalInfo)
+    if (organisation.xmlElementName == "Sponsor") {
+      wrapElement(organisation.xmlElementName, organisation.reportId)(additionalInfo ++ taxIds ++ orgName ++ addressFix)
+    } else {
+      val baseOrg: NodeSeq = wrapElement("Organisation", organisation.reportId)(taxIds ++ orgName ++ addressFix)
+      wrapElement(organisation.xmlElementName, organisation.reportId)(baseOrg ++ additionalInfo)
+    }
   }
 
   private def createNameType(firstName: String, lastName: String, reportId: ReportId) =
@@ -310,6 +314,7 @@ object XmlMarshaller {
         )
     )
 
+  //todo remove ReportingGroup wrapper
   def toAccountReport(account: AccountType, reportId: ReportId)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
     // TODO docSpec logic
     val accountSpecifics = wrapElement(

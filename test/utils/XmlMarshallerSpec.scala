@@ -573,11 +573,12 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "Sponsor"
         (result \ "AcctHolderType") mustBe empty
         result.head.prefix mustEqual "ftc"
-        (result \ "Organisation" \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
+        (result \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
         (result \ "SelfCert") mustBe empty
         (result \ "FilerCategory").text.trim mustEqual DirectNonFinancial.xmlValue
         (result \ "FilerCategory").head.prefix mustEqual "ftc"
@@ -593,6 +594,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "ReportingFI"
         (result \ "AcctHolderType") mustBe empty
