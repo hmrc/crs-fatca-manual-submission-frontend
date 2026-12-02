@@ -16,6 +16,7 @@
 
 package services
 
+import com.google.inject.Inject
 import models.SubmissionsConstants.CRS
 import models.manual.{OrgPartyType, TaxResidentInformation}
 import models.manual.OrgPartyType.{ReportingFI, ReportingFIWithFiler}
@@ -25,7 +26,7 @@ import models.{AddressModel, AddressNonUk, ReportId, UserAnswers}
 import pages.manual.filercategory.WhatTypeOfFilerPage
 import pages.manual.sponsor.HaveSponsorPage
 
-class ReportingFiService {
+class ReportingFiService @Inject() (){
 
   def getReportingFi(fiDetail: FIDetail, userAnswers: UserAnswers, reportId: ReportId): Option[OrgPartyType] =
     reportId.regime match {
@@ -65,7 +66,7 @@ class ReportingFiService {
       addressDetails.AddressLine1,
       addressDetails.AddressLine2,
       addressDetails.AddressLine3.getOrElse(""),
-      addressDetails.AddressLine3,
+      addressDetails.AddressLine4,
       postcode = addressDetails.PostalCode,
       country = addressDetails.CountryCode.getOrElse("")
     )
