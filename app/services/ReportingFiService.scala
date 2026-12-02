@@ -26,7 +26,7 @@ import models.{AddressModel, AddressNonUk, ReportId, UserAnswers}
 import pages.manual.filercategory.WhatTypeOfFilerPage
 import pages.manual.sponsor.HaveSponsorPage
 
-class ReportingFiService @Inject() (){
+class ReportingFiService @Inject() () {
 
   def getReportingFi(fiDetail: FIDetail, userAnswers: UserAnswers, reportId: ReportId): Option[OrgPartyType] =
     reportId.regime match {

@@ -314,7 +314,7 @@ object XmlMarshaller {
         )
     )
 
-  //todo remove ReportingGroup wrapper
+  // todo remove ReportingGroup wrapper
   def toAccountReport(account: AccountType, reportId: ReportId)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
     // TODO docSpec logic
     val accountSpecifics = wrapElement(
