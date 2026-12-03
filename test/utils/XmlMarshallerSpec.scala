@@ -61,7 +61,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
     reportId = reportId,
     interestTypes = Seq(SettlorOfTrust),
     selfCert = NotReported
@@ -81,7 +81,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(models.manual.cpso.IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
     reportId = reportId,
     cpTypes = Seq(OwnershipOfLegalPerson),
     selfCert = selfCert
@@ -92,7 +92,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(models.manual.cpso.IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
     reportId = reportId.copy(regime = FATCA)
   )
 
@@ -466,7 +466,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val result   = XmlMarshaller invokePrivate createBirthInfo(reportId, None, None, None, Some(RegionBirthInfo("north east")))
         result.size mustEqual 1
         result.head.prefix mustEqual "sfa"
-        (result \ "CitySubEntity").text.trim mustEqual "north east"
+        (result \ "CitySubentity").text.trim mustEqual "north east"
         (result \ "BirthDate") mustBe empty
         (result \ "City") mustBe empty
         (result \ "CountryInfo") mustBe empty
@@ -486,7 +486,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         testCases.foreach {
           case (escapeChar, expected) =>
             val result = XmlMarshaller invokePrivate createBirthInfo(reportId, None, None, None, Some(RegionBirthInfo(s"north east$escapeChar")))
-            (result \ "CitySubEntity").text.trim mustEqual s"north east$expected"
+            (result \ "CitySubentity").text.trim mustEqual s"north east$expected"
         }
       }
     }
@@ -655,7 +655,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -670,7 +670,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -687,7 +687,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -903,6 +903,33 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
     }
 
+    "must create a CRS individual AccountHolder as EquityInterestType*, SelfCert, Individual" in {
+      val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("EquityInterestType", "SelfCert", "Individual")
+    }
+
+    "must create a SubstantialOwner as Individual" in {
+      val result = XmlMarshaller.toIndividualType(substantialOwner)
+      println(result)
+      childLabels(result) mustEqual Seq("Individual")
+    }
+
+    "SubstantialOwner Individual sub elements must be ResCountryCode, TIN, Name, Address, BirthInfo" in {
+      val result = XmlMarshaller.toIndividualType(substantialOwner)
+
+      childLabels(result) mustEqual Seq("Individual")
+      childLabels((result \ "Individual").head.asInstanceOf[Elem]) mustEqual
+        Seq("ResCountryCode", "TIN", "Name", "Address", "BirthInfo")
+    }
+
+    "must create a ControllingPerson as Individual, CtrlgPersonType*, SelfCert" in {
+      val result = XmlMarshaller.toIndividualType(controllingPerson)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("Individual", "CtrlgPersonType", "SelfCert")
+    }
   }
 
 }

@@ -242,9 +242,9 @@ object XmlMarshaller {
       }{
         region
           .map(
-            citySubEntity => <sfa:CitySubEntity>
+            citySubEntity => <sfa:CitySubentity>
         {citySubEntity.region.escapeSpecialCharacters}
-      </sfa:CitySubEntity>
+      </sfa:CitySubentity>
           )
           .getOrElse(NodeSeq.Empty)
       }{
@@ -269,22 +269,39 @@ object XmlMarshaller {
     ) ++
       <crs:SelfCert>{selfCert.toString}</crs:SelfCert>
 
+  // Schema order:
+  //   CRS  AccountHolder_Type     : EquityInterestType*, SelfCert, Individual
+  //   CRS  ControllingPerson_Type : Individual, CtrlgPersonType*, SelfCert
+  //   FATCA SubstantialOwner_Type : Individual
+  //   FATCA SubstantialOwner_Type > Individual sub elements : ResCountryCode+, TIN*, Name, Address+, Nationality*, BirthInfo?
   def toIndividualType(individual: IndividualType): Elem = {
-    // TODO docSpec logic
+    val reportId = individual.reportId
+
+    // TODO docSpec logic: DocSpec comes after the party content
+
     val addressFix = individual.address match {
-      case uk: UkAddress        => ukAddressToAddressFix(uk, individual.reportId)
-      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, individual.reportId)
+      case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
+      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
-    val individualName  = createNameType(individual.firstName, individual.lastName, individual.reportId)
-    val birthInfo       = createBirthInfo(individual.reportId, individual.birthDate, individual.country, individual.city, individual.region)
-    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, individual.reportId)))
-    val additionalInformation = individual match {
-      case ind: CrsIndividualAccountHolder => crsAccountHolderToXml(ind.selfCert, ind.interestTypes)
-      case ind: ControllingPerson          => createCPInfo(ind.selfCert, ind.cpTypes)
-      case _                               => NodeSeq.Empty
+
+    val individualName  = createNameType(individual.firstName, individual.lastName, reportId)
+    val birthInfo       = createBirthInfo(reportId, individual.birthDate, individual.country, individual.city, individual.region)
+    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, reportId)))
+    val personContent   = taxIds ++ individualName ++ addressFix ++ birthInfo
+
+    val beforeIndividual: NodeSeq = individual match {
+      case accountHolder: CrsIndividualAccountHolder => crsAccountHolderToXml(accountHolder.selfCert, accountHolder.interestTypes)
+      case _                                         => NodeSeq.Empty
     }
-    val baseIndividual = wrapElement("Individual", individual.reportId)(individualName ++ addressFix ++ taxIds ++ birthInfo)
-    wrapElement(individual.xmlElementName, individual.reportId)(baseIndividual ++ additionalInformation)
+
+    val afterIndividual: NodeSeq = individual match {
+      case controllingPerson: ControllingPerson => createCPInfo(controllingPerson.selfCert, controllingPerson.cpTypes)
+      case _                                    => NodeSeq.Empty
+    }
+
+    wrapElement(individual.xmlElementName, reportId)(
+      beforeIndividual ++ wrapElement("Individual", reportId)(personContent) ++ afterIndividual
+    )
   }
 
   private def getAccountData(account: AccountType, reportId: ReportId): NodeSeq =
