@@ -21,7 +21,7 @@ import models.NumberType.Iban
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder, SubstantialOwner}
-import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFIWithFiler, Sponsor}
+import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFI, ReportingFIWithFiler, Sponsor}
 import models.manual.account.PaymentType.CRSDividends
 import models.manual.account.WhatAccountType.Depository
 import models.manual.account.{AccountNumber, AccountPaymentsAmount}
@@ -39,6 +39,7 @@ import models.{AccountBalance, AddressNonUk, Currency, ReportId, UkAddress}
 import org.scalatest.PrivateMethodTester
 import org.scalatest.matchers.should.Matchers.{should, shouldEqual}
 import utils.manual.XmlMarshaller
+
 import java.time.LocalDate
 import scala.language.postfixOps
 import scala.xml.{Elem, NodeSeq}
@@ -92,6 +93,13 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     placeOfBirth = Some(models.manual.cpso.IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
     residency = Seq.empty,
+    reportId = reportId.copy(regime = FATCA)
+  )
+
+  val orgSubstantialOwner = OrgPartyType.SubstantialOwner(
+    name = "Fatca Org",
+    address = ukAddress,
+    residency = Seq(residency),
     reportId = reportId.copy(regime = FATCA)
   )
   "XmlMarshaller" - {
@@ -599,7 +607,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         result.label mustEqual "ReportingFI"
         (result \ "AcctHolderType") mustBe empty
         result.head.prefix mustEqual "ftc"
-        (result \ "Organisation" \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
+        (result \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
         (result \ "SelfCert") mustBe empty
         (result \ "FilerCategory").text.trim mustEqual Registered.xmlValue
         (result \ "FilerCategory").head.prefix mustEqual "ftc"
@@ -813,6 +821,86 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         }
 
       }
+    }
+
+  }
+
+  "schema element order" - {
+
+    def childLabels(element: Elem): Seq[String] =
+      element.child.collect {
+        case child: Elem => child.label
+      }
+
+    val crsAccountHolder = CrsAccountHolder(
+      name = "CRS Org Ltd",
+      address = ukAddress,
+      residency = Seq(residency),
+      reportId = reportId,
+      accountHolderType = PassiveWithMultiplePersons,
+      interestTypes = Seq(BeneficiaryEquivalent, SettlorOfTrust),
+      selfCert = Yes
+    )
+
+    "must creaate a CRS AccountHolder as EquityInterestType*, SelfCert, Organisation, AcctHolderType" in {
+      val result = XmlMarshaller.toOrganisationPartyType(crsAccountHolder)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("EquityInterestType", "EquityInterestType", "SelfCert", "Organisation", "AcctHolderType")
+    }
+
+    "must create a FATCA Account as Organisation, AcctHolderType" in {
+      val result = XmlMarshaller.toOrganisationPartyType(fatcaAh)
+      println(result)
+      childLabels(result) mustEqual Seq("Organisation", "AcctHolderType")
+    }
+
+    "must create a FATCA Substantial owner as Organisation" in {
+      val result = XmlMarshaller.toOrganisationPartyType(orgSubstantialOwner)
+      println(result)
+      childLabels(result) mustEqual Seq("Organisation")
+    } // orgSubstantialOwner
+
+    "must create a CRS ReportingFI as ResCountryCode, Name, Address without the Organization wrapper" in {
+      val reportingFi = ReportingFI(
+        name = "First FI",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
+      println(result)
+      childLabels(result) mustEqual Seq("ResCountryCode", "IN", "Name", "Address")
+      (result \ "Organisation") mustBe empty
+    }
+
+    "must create a FATCA ReportingFI with filer as ResCountryCode, TIN, Name, Address, FilerCategory" in {
+      val reportingFi = ReportingFIWithFiler(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = Registered
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
+      println(result)
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
+    }
+
+    "must creat a Sponsor as ResCountryCode, TIN, Name, Address, FilerCategory" in {
+      val sponsor = Sponsor(
+        name = "Sponsor Ltd",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = DirectNonFinancial
+      )
+      val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
     }
 
   }

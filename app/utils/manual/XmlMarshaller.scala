@@ -154,28 +154,56 @@ object XmlMarshaller {
       {accountHolderType}
     </ftc:AcctHolderType>.copy(prefix = reportId.parentPrefix)
 
+  // Schema order:
+  //   CRS  AccountHolder_Type        : EquityInterestType*, SelfCert, (Individual | (Organisation, AcctHolderType))
+  //   FATCA AccountHolder_Type       : (Individual | (Organisation, AcctHolderType))
+  //   CRS/FATCA ReportingFI, Sponsor : ResCountryCode*, TIN*/IN*, Name, Address, FilerCategory?   (no Organisation wrapper)
+  //   FATCA SubstantialOwner         : Organisation
+
   def toOrganisationPartyType(organisation: OrgPartyType): Elem = {
-    // TODO docSpec logic
+    val reportId = organisation.reportId
+
+    // TODO docSpec logic: DocSpec comes after the party content
+
     val addressFix = organisation.address match {
-      case uk: UkAddress        => ukAddressToAddressFix(uk, organisation.reportId)
-      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, organisation.reportId)
+      case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
+      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
-    val orgName         = <sfa:Name>{organisation.name.escapeSpecialCharacters}</sfa:Name>.copy(prefix = organisation.reportId.getChildPrefix(true))
-    val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, organisation.reportId)))
-    val additionalInfo = organisation match {
-      case ah: CrsAccountHolder     => accountHolderToXml(ah.accountHolderType.toString, ah.reportId) ++ crsAccountHolderToXml(ah.selfCert, ah.interestTypes)
-      case ah: FatcaAccountHolder   => accountHolderToXml(ah.accountHolderType.toString, ah.reportId)
-      case fi: ReportingFIWithFiler => filerCategoryToXml(fi.filerCategory.xmlValue)
-      case sponsor: Sponsor         => filerCategoryToXml(sponsor.filerCategory.xmlValue)
-      case _                        => NodeSeq.Empty
+
+    val orgName = <sfa:Name>
+        {organisation.name.escapeSpecialCharacters}
+      </sfa:Name>.copy(prefix = reportId.getChildPrefix(true))
+    val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, reportId)))
+    val partyContent    = taxIds ++ orgName ++ addressFix
+
+    // CRS account holders: EquityInterestType*, SelfCert come before the party content
+    val beforeParty: NodeSeq = organisation match {
+      case accountHolder: CrsAccountHolder => crsAccountHolderToXml(accountHolder.selfCert, accountHolder.interestTypes)
+      case _                               => NodeSeq.Empty
     }
-    if (organisation.xmlElementName == "Sponsor") {
-      wrapElement(organisation.xmlElementName, organisation.reportId)(additionalInfo ++ taxIds ++ orgName ++ addressFix)
-    } else {
-      val baseOrg: NodeSeq = wrapElement("Organisation", organisation.reportId)(taxIds ++ orgName ++ addressFix)
-      wrapElement(organisation.xmlElementName, organisation.reportId)(baseOrg ++ additionalInfo)
+
+    // AcctHolderType, FilerCategory are sibling of the party content. AcctHolderType no longer inside organization tag
+    val afterParty: NodeSeq = organisation match {
+      case accountHolder: CrsAccountHolder   => accountHolderToXml(accountHolder.accountHolderType.toString, reportId)
+      case accountHolder: FatcaAccountHolder => accountHolderToXml(accountHolder.accountHolderType.toString, reportId)
+      case reportingFi: ReportingFIWithFiler => filerCategoryToXml(reportingFi.filerCategory.xmlValue)
+      case sponsor: Sponsor                  => filerCategoryToXml(sponsor.filerCategory.xmlValue)
+      case _                                 => NodeSeq.Empty
     }
+
+    val childContent =
+      if (wrapsOrganisation(organisation)) {
+        wrapElement("Organisation", reportId)(partyContent) ++ afterParty
+      } else {
+        partyContent ++ afterParty
+      }
+
+    wrapElement(organisation.xmlElementName, reportId)(beforeParty ++ childContent)
   }
+
+  // Only account holders and substantial owners carry an Organisation element. Reporting FIs and sponsors shouldnt be wrapped in organisation.
+  private def wrapsOrganisation(organisation: OrgPartyType): Boolean =
+    organisation.xmlElementName == "AccountHolder" || organisation.xmlElementName == "SubstantialOwner"
 
   private def createNameType(firstName: String, lastName: String, reportId: ReportId) =
     <sfa:Name>
