@@ -50,9 +50,7 @@ object XmlMarshaller {
       Unparsed(escaped)
 
   private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId): NodeSeq =
-    <sfa:ResCountryCode>
-      {residency.country.code}
-    </sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
+    <sfa:ResCountryCode>{residency.country.code}</sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
       residency.taxIdentifierNumber
         .map(
           taxId =>
@@ -390,6 +388,20 @@ object XmlMarshaller {
       docSpec.corrDocRefId.map(child("CorrDocRefId", _)).toSeq
 
     Elem(prefix = reportId.parentPrefix, "DocSpec", attributes = Null, scope = TopScope, minimizeEmpty = false, children*)
+  }
+
+  def buildFatcaNilReportXml(docSpec: DocSpec, reportId: ReportId): Elem = {
+    val prefix = "ftc"
+    def child(label: String, value: String) =
+      Elem(prefix = prefix, label = label, attributes = Null, scope = TopScope, minimizeEmpty = false, Text(value))
+
+    val children = docSpecToXml(docSpec, reportId) ++
+      Seq(child("NoAccountToReport", "yes"))
+
+    wrapElement(
+      "ReportingGroup",
+      reportId
+    )(Elem(prefix = prefix, "NilReport", attributes = Null, scope = TopScope, minimizeEmpty = false, children*))
   }
 
 }

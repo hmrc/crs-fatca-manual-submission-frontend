@@ -661,6 +661,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       "CrsIndividualAccountHolder" in {
 
         val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+        println(result)
         result.prefix mustEqual "crs"
         result.label mustEqual "AccountHolder"
         (result \ "AcctHolderType") mustBe empty
@@ -1102,6 +1103,26 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
 
       childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountClosed", "AccountHolder", "AccountBalance")
+    }
+  }
+
+  "fatca Nil report" - {
+    val docRefId = "GB-2025-FI-0001"
+
+    "must marshal a Fatca NilReport" in {
+      val result = XmlMarshaller.buildFatcaNilReportXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), reportId.copy(regime = FATCA))
+
+      result.prefix mustEqual "ftc"
+      result.label mustEqual "ReportingGroup"
+      println(result)
+      childLabels(result) mustEqual Seq("NilReport")
+      result.child.collect {
+        case child: Elem => child.prefix
+      }.toSeq mustEqual Seq("ftc")
+
+      (result \ "NilReport" \ "DocSpec" \ "DocTypeIndic").text mustEqual "FATCA1"
+      (result \ "NilReport" \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+      (result \ "NilReport" \ "NoAccountToReport").text mustEqual "yes"
     }
   }
 }
