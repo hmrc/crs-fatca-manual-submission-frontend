@@ -17,11 +17,12 @@
 package models
 
 case class DocSpec(
-                    docTypeIndic: DocTypeIndic,
-                    docRefId: String,
-                    corrMessageRefId: Option[String] = None,
-                    corrDocRefId: Option[String] = None
-                  )
+  docTypeIndic: DocTypeIndic,
+  docRefId: String,
+  corrMessageRefId: Option[String] = None,
+  corrDocRefId: Option[String] = None
+)
+
 sealed trait DocTypeIndic {
   def xmlValue: String
 }
@@ -33,5 +34,3 @@ object DocTypeIndic {
   case object FATCA_NEW_INFORMATION extends DocTypeIndic { val xmlValue = "FATCA1" }
 
 }
-
-
