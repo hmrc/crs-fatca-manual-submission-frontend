@@ -26,7 +26,7 @@ import pages.manual.cpso.CpsoAccountHolderIdsPage
 private[manual] case class GroupedAccount(
   account: Account,
   accountHolders: Seq[(AccountHolderId, AccountHolder)],
-  cpsos: Seq[(CPSOId, ControllingOrSubstantialOwner)]
+  cpsosByAccountHolder: Map[AccountHolderId, Seq[(CPSOId, ControllingOrSubstantialOwner)]]
 )
 
 private[manual] object AccountReportGrouping {
@@ -41,7 +41,7 @@ private[manual] object AccountReportGrouping {
         GroupedAccount(
           account = account,
           accountHolders = accountHolders,
-          cpsos = cpsosForAccountHolders(userAnswers, accountHolders.map(_._1))
+          cpsosByAccountHolder = cpsosGroupedByAccountHolder(userAnswers, accountHolders.map(_._1))
         )
     }
   }
@@ -93,6 +93,34 @@ private[manual] object AccountReportGrouping {
       .filter(
         (cpsoId, _) => linkedAccountHolderIds(userAnswers, cpsoId).exists(accountHolderIdSet.contains)
       )
+  }
+
+  private def cpsosGroupedByAccountHolder(
+    userAnswers: UserAnswers,
+    accountHolderIds: Seq[AccountHolderId]
+  )(implicit reportId: ReportId): Map[AccountHolderId, Seq[(CPSOId, ControllingOrSubstantialOwner)]] = {
+    val accountHolderIdSet = accountHolderIds.toSet
+
+    ControllingOrSubstantialOwners
+      .existingCpsos(userAnswers)
+      .sortBy(
+        (cpsoId, cpso) => (cpso.creationDateTime, cpsoId.value)
+      )
+      .flatMap {
+        (cpsoId, cpso) =>
+          linkedAccountHolderIds(userAnswers, cpsoId)
+            .filter(accountHolderIdSet.contains)
+            .toSeq
+            .map(
+              accountHolderId => accountHolderId -> (cpsoId -> cpso)
+            )
+      }
+      .groupBy(_._1)
+      .view
+      .mapValues(
+        _.map(_._2)
+      )
+      .toMap
   }
 
   private def linkedAccountHolderIds(userAnswers: UserAnswers, cpsoId: CPSOId)(implicit reportId: ReportId): Set[AccountHolderId] =

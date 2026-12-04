@@ -50,7 +50,7 @@ class AccountReportSpec extends SpecBase {
 
   private def cpso(name: String, creationDateTime: Option[Instant] = None): ControllingOrSubstantialOwner =
     ControllingOrSubstantialOwner(
-      individualName = Some(IndividualName(name, "Holder")),
+      individualName = Some(IndividualName(name, "")),
       creationDateTime = creationDateTime
     )
 
@@ -107,7 +107,7 @@ class AccountReportSpec extends SpecBase {
     "must populate an account with its account holder and CP-SO details" in {
       val theAccount = account("49")
       val theHolder  = accountHolder("Alpha Holdings")
-      val theCpso    = cpso("Constance")
+      val theCpso    = cpso("Heavenly")
 
       val answers = answersWith(
         accounts = Seq(theAccount),
@@ -120,15 +120,15 @@ class AccountReportSpec extends SpecBase {
       val result = AccountReport.accountReports(answers, reportId)
 
       result.map(_.account) mustBe Seq(theAccount)
-      result.flatMap(_.accountHolders.map(_.getName())) mustBe Seq("Alpha Holdings")
-      result.flatMap(_.cpsos.map(_.name)) mustBe Seq("Constance Holder")
+      result.map(_.accountHolder.getName()) mustBe Seq("Alpha Holdings")
+      result.flatMap(_.cpsos.map(_.name)) mustBe Seq("Heavenly")
     }
 
     "must repeat the account holder and CP-SO details under every account it is linked to" in {
       val firstAccount  = account("49")
       val secondAccount = account("76")
       val theHolder     = accountHolder("Alpha Holdings")
-      val theCpso       = cpso("Constance")
+      val theCpso       = cpso("Heavenly")
 
       val answers = answersWith(
         accounts = Seq(firstAccount, secondAccount),
@@ -143,9 +143,35 @@ class AccountReportSpec extends SpecBase {
       result.map(_.account) must contain theSameElementsAs Seq(firstAccount, secondAccount)
       result.foreach {
         report =>
-          report.accountHolders.map(_.getName()) mustBe Seq("Alpha Holdings")
-          report.cpsos.map(_.name) mustBe Seq("Constance Holder")
+          report.accountHolder.getName() mustBe "Alpha Holdings"
+          report.cpsos.map(_.name) mustBe Seq("Heavenly")
       }
+    }
+
+    "must create two entries when we have an account linked to two account holders. Each account holder should have its child cpso" in {
+      val parentAccountHolder = account("49")
+      val accountHolderAlpha  = accountHolder("Alpha Holdings")
+      val accountHolderBeta   = accountHolder("Beta Holdings")
+      val alphaCpso           = cpso("Alpha Cpso")
+      val betaCpso            = cpso("Beta Cpso")
+
+      val answers = answersWith(
+        accounts = Seq(parentAccountHolder),
+        accountHolders = Seq(AccountHolderId("15") -> accountHolderAlpha, AccountHolderId("20") -> accountHolderBeta),
+        accountsByAccountHolder = Map(
+          AccountHolderId("15") -> Set(AccountId("49")),
+          AccountHolderId("20") -> Set(AccountId("49"))
+        ),
+        cpsos = Seq(CPSOId("15") -> alphaCpso, CPSOId("20") -> betaCpso),
+        accountHoldersByCpso = Map(CPSOId("15") -> Set(AccountHolderId("15")), CPSOId("20") -> Set(AccountHolderId("20")))
+      )
+
+      val result = AccountReport.accountReports(answers, reportId)
+      result.size mustBe 2
+      result.forall(_.account.accountId.value == "49") mustBe true
+      result.forall(_.cpsos.size == 1) mustBe true
+      result.find(_.accountHolder.organisationName.contains("Alpha Holdings")).get.cpsos.map(_.name) mustBe (Seq("Alpha Cpso"))
+      result.find(_.accountHolder.organisationName.contains("Beta Holdings")).get.cpsos.map(_.name) mustBe (Seq("Beta Cpso"))
     }
 
     "must only include the CP-SOs of the account holders linked to that account" in {
@@ -173,27 +199,14 @@ class AccountReportSpec extends SpecBase {
 
       val result = AccountReport.accountReports(answers, reportId)
 
-      result.find(_.account.accountId == AccountId("49")).map(_.accountHolders.map(_.getName())) mustBe
-        Some(Seq("Test Holdings"))
+      result.find(_.account.accountId == AccountId("49")).map(_.accountHolder.getName()) mustBe
+        Some("Test Holdings")
       result.find(_.account.accountId == AccountId("49")).map(_.cpsos.map(_.name)) mustBe
-        Some(Seq("Test Holdings 2 Holder"))
-      result.find(_.account.accountId == AccountId("76")).map(_.accountHolders.map(_.getName())) mustBe
-        Some(Seq("Test User 1"))
+        Some(Seq("Test Holdings 2"))
+      result.find(_.account.accountId == AccountId("76")).map(_.accountHolder.getName()) mustBe
+        Some("Test User 1")
       result.find(_.account.accountId == AccountId("76")).map(_.cpsos.map(_.name)) mustBe
-        Some(Seq("Test User 2 Holder"))
-    }
-
-    "must return an account that has no account holder with empty details" in {
-      val theAccount = account("49")
-
-      val answers = answersWith(
-        accounts = Seq(theAccount),
-        accountHolders = Seq(AccountHolderId("98") -> accountHolder("Alpha Holdings"))
-      )
-
-      AccountReport.accountReports(answers, reportId) mustBe Seq(
-        AccountReport(account = theAccount, accountHolders = Seq.empty, cpsos = Seq.empty)
-      )
+        Some(Seq("Test User 2"))
     }
 
     "must not include account holders that are not linked to any account" in {
@@ -206,7 +219,7 @@ class AccountReportSpec extends SpecBase {
         accountsByAccountHolder = Map(AccountHolderId("98") -> Set(AccountId("49")))
       )
 
-      AccountReport.accountReports(answers, reportId).flatMap(_.accountHolders.map(_.getName())) mustBe Seq("Alpha Holdings")
+      AccountReport.accountReports(answers, reportId).map(_.accountHolder.getName()) mustBe Seq("Alpha Holdings")
     }
 
     "must not include CP-SOs that are not linked to an account holder" in {
@@ -218,40 +231,37 @@ class AccountReportSpec extends SpecBase {
       )
 
       AccountReport.accountReports(answers, reportId).flatMap(_.cpsos) mustBe Seq.empty
+      AccountReport.accountReports(answers, reportId).map(_.accountHolder.getName()) mustBe Seq("Alpha Holdings")
     }
 
-    "must order accounts, account holders and CP-SOs by creation date" in {
+    "a report will not be created for accounts without accountHolders" in {
       val answers = answersWith(
         accounts = Seq(
-          account("49", creationDateTime = Some(newestCreated)),
-          account("76", creationDateTime = Some(oldestCreated)),
+          account("49"),
+          account("76"),
           account("99")
         ),
         accountHolders = Seq(
-          AccountHolderId("98") -> accountHolder("Newest Holder", creationDateTime = Some(newestCreated)),
-          AccountHolderId("75") -> accountHolder("Oldest Holder", creationDateTime = Some(oldestCreated))
+          AccountHolderId("98") -> accountHolder("Account Holder")
         ),
         accountsByAccountHolder = Map(
-          AccountHolderId("75") -> Set(AccountId("49")),
           AccountHolderId("98") -> Set(AccountId("49"))
         ),
         cpsos = Seq(
-          CPSOId("29") -> cpso("Newest CP-SO", creationDateTime = Some(newestCreated)),
-          CPSOId("34") -> cpso("Oldest CP-SO", creationDateTime = Some(middleCreated))
+          CPSOId("29") -> cpso("CP-SO Ltd")
         ),
         accountHoldersByCpso = Map(
-          CPSOId("29") -> Set(AccountHolderId("75")),
-          CPSOId("34") -> Set(AccountHolderId("75"))
+          CPSOId("29") -> Set(AccountHolderId("98"))
         )
       )
 
       val result = AccountReport.accountReports(answers, reportId)
 
-      result.map(_.account.accountId.value) mustBe Seq("99", "76", "49")
-      result.find(_.account.accountId == AccountId("49")).map(_.accountHolders.map(_.getName())) mustBe
-        Some(Seq("Oldest Holder", "Newest Holder"))
+      result.map(_.account.accountId.value) mustBe Seq("49")
+      result.find(_.account.accountId == AccountId("49")).map(_.accountHolder.getName()) mustBe
+        Some("Account Holder")
       result.find(_.account.accountId == AccountId("49")).map(_.cpsos.map(_.name)) mustBe
-        Some(Seq("Oldest CP-SO Holder", "Newest CP-SO Holder"))
+        Some(Seq("CP-SO Ltd"))
     }
 
     "must return no account reports when the report has no accounts" in {

@@ -32,7 +32,7 @@ import models.manual.accountHolders.AccountHolderTypes.{
 }
 import models.manual.accountHolders.IndividualOrOrganisation.{Individual as HolderIndividual, Organisation as HolderOrganisation}
 import models.manual.accountHolders.{AccountHolderTypes, EquityInterestType, OrganisationCrs, OrganisationFatca}
-import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
+import models.manual.cpso.IndividualOrOrganisation.Organisation as CpsoOrganisation
 import models.response.Address
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
@@ -55,7 +55,7 @@ object AccountReportTransformer {
   def transformAccountReport(accountReport: AccountReport, reportId: ReportId): Either[MappingError, AccountReportForMarshaller] =
     for {
       accountType <- transformToAccountType(accountReport.account, reportId)
-      holders     <- sequence(accountReport.accountHolders.map(toAccountHolder(_, reportId)))
+      holders     <- sequence(Seq(accountReport.accountHolder).map(toAccountHolder(_, reportId)))
       cpsos       <- sequence(accountReport.cpsos.map(toCpso(_, reportId)))
     } yield {
       val (individualAccountHolders, orgAccountHolders) = partition(holders)

@@ -20,7 +20,7 @@ import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
 import models.{ReportId, UserAnswers}
 
-case class AccountReport(account: Account, accountHolders: Seq[AccountHolder], cpsos: Seq[ControllingOrSubstantialOwner])
+case class AccountReport(account: Account, accountHolder: AccountHolder, cpsos: Seq[ControllingOrSubstantialOwner])
 
 object AccountReport {
 
@@ -28,12 +28,15 @@ object AccountReport {
     implicit val repId: ReportId = reportId
     AccountReportGrouping
       .groupedAccounts(userAnswers)
-      .map(
+      .flatMap(
         grouped =>
-          AccountReport(
-            account = grouped.account,
-            accountHolders = grouped.accountHolders.map(_._2),
-            cpsos = grouped.cpsos.map(_._2)
+          grouped.accountHolders.map(
+            (accountHolderId, accHolder) =>
+              AccountReport(
+                account = grouped.account,
+                accountHolder = accHolder,
+                cpsos = grouped.cpsosByAccountHolder.getOrElse(accountHolderId, Seq.empty).map(_._2)
+              )
           )
       )
   }
