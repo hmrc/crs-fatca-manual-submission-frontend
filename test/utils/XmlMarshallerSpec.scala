@@ -46,6 +46,11 @@ import scala.xml.{Elem, NodeSeq, Null, TopScope}
 
 class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
+  def childLabels(element: Elem): Seq[String] =
+    element.child.collect {
+      case child: Elem => child.label
+    }
+
   val nonUkAddress = AddressNonUk(addressLine1 = "Middle of nowhere",
                                   addressLine2 = None,
                                   addressLine3 = "bad place",
@@ -840,11 +845,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
   "schema element order" - {
 
-    def childLabels(element: Elem): Seq[String] =
-      element.child.collect {
-        case child: Elem => child.label
-      }
-
     val crsAccountHolder = CrsAccountHolder(
       name = "CRS Org Ltd",
       address = ukAddress,
@@ -988,10 +988,120 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       )
 
       val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
-
+      println(accountReport)
       childLabels(accountReport) mustEqual
         Seq("AccountNumber", "AccountClosed", "AccountHolder", "SubstantialOwner", "AccountBalance", "Payment")
     }
   }
 
+  "DocSpec" - {
+    val docRefId = "GB-2025-FI-0001"
+
+    "must marshal a CRS DocSpec with stf children" in {
+      val result = XmlMarshaller.docSpecToXml(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId), reportId)
+
+      result.prefix mustEqual "crs"
+      result.label mustEqual "DocSpec"
+      childLabels(result) mustEqual Seq("DocTypeIndic", "DocRefId")
+      result.child.collect {
+        case child: Elem => child.prefix
+      }.toSeq mustEqual Seq("stf", "stf")
+      (result \ "DocTypeIndic").text mustEqual "OECD1"
+      (result \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must marshal a FATCA DocSpec with ftc children" in {
+      val result = XmlMarshaller.docSpecToXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), reportId.copy(regime = FATCA))
+
+      result.prefix mustEqual "ftc"
+      childLabels(result) mustEqual Seq("DocTypeIndic", "DocRefId")
+
+      (result \ "DocTypeIndic").text mustEqual "FATCA1"
+      (result \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec last in a CRS ReportingFI" in {
+      val reportingFi = ReportingFI(name = "First FI", address = nonUkAddress, residency = Seq(residency), reportId = reportId)
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "IN", "Name", "Address", "DocSpec")
+      (result \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec last in a FATCA ReportingFI, after the filer category" in {
+      val reportingFi = ReportingFIWithFiler(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = Registered
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory", "DocSpec")
+    }
+
+    "must place the DocSpec last in a FATCA Sponsor, after the filer category" in {
+      val sponsor = Sponsor(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = DirectNonFinancial
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(sponsor, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory", "DocSpec")
+    }
+
+    "must place the DocSpec first in a CRS AccountReport" in {
+      val crsAccount = CrsAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        isUndocumented = false,
+        isDormant = false,
+        isClosed = false,
+        wasOpenInRP = models.manual.account.WasAccountOpen.Yes,
+        accountBalance = AccountBalance(Currency.GBP, "200"),
+        howManyJointHolders = None,
+        accountType = Depository,
+        payments = List.empty
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(crsAccount, reportId, Some(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId)))(
+          XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+        )
+      )
+
+      println(result)
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+
+      childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountHolder", "AccountBalance", "DDProcedure", "AccountType")
+      (accountReport \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec first in a FATCA AccountReport" in {
+      val fatcaAccount = FatcaAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        balance = AccountBalance(Currency.GBP, "200"),
+        isClosed = false,
+        payments = List.empty
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(fatcaAccount, reportId.copy(regime = FATCA), Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))(
+          XmlMarshaller.toOrganisationPartyType(fatcaAh)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+
+      childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountClosed", "AccountHolder", "AccountBalance")
+    }
+  }
 }

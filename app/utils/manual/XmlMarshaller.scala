@@ -16,6 +16,7 @@
 
 package utils.manual
 
+import models.SubmissionsConstants.CRS
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder}
 import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFIWithFiler, Sponsor}
@@ -159,8 +160,8 @@ object XmlMarshaller {
   //   FATCA AccountHolder_Type       : (Individual | (Organisation, AcctHolderType))
   //   CRS/FATCA ReportingFI, Sponsor : ResCountryCode*, TIN*/IN*, Name, Address, FilerCategory?   (no Organisation wrapper)
   //   FATCA SubstantialOwner         : Organisation
-
-  def toOrganisationPartyType(organisation: OrgPartyType): Elem = {
+  // DocSpec is the last child of Sponsor, ReportingFi and ReportingFiWithFiler
+  def toOrganisationPartyType(organisation: OrgPartyType, docSpec: Option[DocSpec] = None): Elem = {
     val reportId = organisation.reportId
 
     // TODO docSpec logic: DocSpec comes after the party content
@@ -198,7 +199,9 @@ object XmlMarshaller {
         partyContent ++ afterParty
       }
 
-    wrapElement(organisation.xmlElementName, reportId)(beforeParty ++ childContent)
+    val dcSpecXml = docSpec.map(docSpecToXml(_, reportId)).getOrElse(NodeSeq.Empty)
+
+    wrapElement(organisation.xmlElementName, reportId)(beforeParty ++ childContent ++ dcSpecXml)
   }
 
   // Only account holders and substantial owners carry an Organisation element. Reporting FIs and sponsors shouldnt be wrapped in organisation.
@@ -277,8 +280,6 @@ object XmlMarshaller {
   def toIndividualType(individual: IndividualType): Elem = {
     val reportId = individual.reportId
 
-    // TODO docSpec logic: DocSpec comes after the party content
-
     val addressFix = individual.address match {
       case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
       case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
@@ -303,12 +304,6 @@ object XmlMarshaller {
       beforeIndividual ++ wrapElement("Individual", reportId)(personContent) ++ afterIndividual
     )
   }
-
-  private def getAccountData(account: AccountType, reportId: ReportId): NodeSeq =
-    account match {
-      case ac: CrsAccount   => getCrsAccountNumber(ac, reportId)
-      case ac: FatcaAccount => getFatcaAccountNumber(ac, reportId)
-    }
 
   private def createPaymentType(payment: Payment, reportId: ReportId): NodeSeq =
     <ftc:Payment>
@@ -394,19 +389,35 @@ object XmlMarshaller {
   // AccountReport order (CrsXML_v3.0.xsd / FatcaXML_v2.0.1.xsd):
   //   CRS  : DocSpec, AccountNumber, AccountHolder*, ControllingPerson*, AccountBalance, Payment*, DDProcedure, AccountType, JointAccount?
   //   FATCA: DocSpec, AccountNumber, AccountClosed?, AccountHolder, SubstantialOwner*, AccountBalance, Payment*, CARRef?, AdditionalData?
-  // todo remove ReportingGroup wrapper
-  def toAccountReport(account: AccountType, reportId: ReportId)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
-    // TODO docSpec logic: DocSpec is the first child of AccountReport
+  //   DocSpec is the first child of AccountReport
+  def toAccountReport(account: AccountType, reportId: ReportId, docSpec: Option[DocSpec] = None)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
+
     val accountSpecifics = wrapElement(
       "AccountReport",
       reportId
     )(
-      accountNumberToXml(account, reportId) ++
+      docSpec.map(docSpecToXml(_, reportId)).getOrElse(NodeSeq.Empty) ++
+        accountNumberToXml(account, reportId) ++
         accountHolderAndMaybeSoCp ++
         accountTotalsToXml(account, reportId)
     )
     accountSpecifics
     // wrapElement("ReportingGroup", reportId)(accountSpecifics)
+  }
+
+  def docSpecToXml(docSpec: DocSpec, reportId: ReportId): Elem = {
+    val childPrefix = if (reportId.regime == CRS) "stf" else "ftc"
+    def child(label: String, value: String) =
+      Elem(prefix = childPrefix, label = label, attributes = Null, scope = TopScope, minimizeEmpty = false, Text(value))
+
+    val children: Seq[Node] = Seq(
+      child("DocTypeIndic", docSpec.docTypeIndic.xmlValue),
+      child("DocRefId", docSpec.docRefId)
+    ) ++
+      docSpec.corrMessageRefId.map(child("CorrMessageRefId", _)).toSeq ++
+      docSpec.corrDocRefId.map(child("CorrDocRefId", _)).toSeq
+
+    Elem(prefix = reportId.parentPrefix, "DocSpec", attributes = Null, scope = TopScope, minimizeEmpty = false, children*)
   }
 
 }
