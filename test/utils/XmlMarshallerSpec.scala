@@ -35,7 +35,7 @@ import models.manual.filercategory.WhatTypeOfFiler.Registered
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
 import models.manual.*
 import models.response.Country
-import models.{AccountBalance, AddressNonUk, Currency, ReportId, UkAddress}
+import models.{AccountBalance, AddressNonUk, Currency, DocSpec, DocTypeIndic, ReportId, UkAddress}
 import org.scalatest.PrivateMethodTester
 import org.scalatest.matchers.should.Matchers.{should, shouldEqual}
 import utils.manual.XmlMarshaller

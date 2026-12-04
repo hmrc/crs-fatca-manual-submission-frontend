@@ -23,7 +23,7 @@ import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, Reporti
 import models.manual.accountHolders.{EquityInterestType, SelfCertification}
 import models.manual.cpso.{ControllingPersonType, CpsoSelfCertification}
 import models.manual.*
-import models.{AddressNonUk, ReportId, UkAddress}
+import models.{AddressNonUk, DocSpec, ReportId, UkAddress}
 
 import java.time.LocalDate
 import scala.xml.*
