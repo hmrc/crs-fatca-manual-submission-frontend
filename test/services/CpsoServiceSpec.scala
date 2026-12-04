@@ -19,7 +19,11 @@ package services
 import base.SpecBase
 import models.SubmissionsConstants.FATCA
 import models.manual.TaxResidentInformation
-import models.manual.accountHolders.AccountHolderTypes.{CrsReportablePerson, OwnerDocumentedForeignFinancialInstitution}
+import models.manual.accountHolders.AccountHolderTypes.{
+  CrsReportablePerson,
+  OwnerDocumentedForeignFinancialInstitution,
+  PassiveNonFinancialWithOneOrMoreControllingPerson
+}
 import models.manual.accountHolders.IndividualOrOrganisation.{Individual as AccountHolderIndividual, Organisation as AccountHolderOrganisation}
 import models.manual.cpso.IndividualOrOrganisation.{Individual as CpsoIndividual, Organisation as CpsoOrganisation}
 import models.manual.cpso.{ControllingPersonType, ControllingPersonTypes, CpsoSelfCertification, IndividualName}
@@ -69,7 +73,13 @@ class CpsoServiceSpec extends SpecBase {
     taxResidentCountries = Some(Seq(taxResidentInformation))
   )
 
-  private val accountHolderRequiringCpso = AccountHolder(
+  private val crsAccountHolderRequiringCpso = AccountHolder(
+    individualOrOrganisation = Some(AccountHolderOrganisation),
+    organisationName = Some("Acme Ltd"),
+    accountHolderType = Some(PassiveNonFinancialWithOneOrMoreControllingPerson)
+  )
+
+  private val fatcaAccountHolderAllowingCpso = AccountHolder(
     individualOrOrganisation = Some(AccountHolderOrganisation),
     organisationName = Some("Acme Ltd"),
     accountHolderType = Some(OwnerDocumentedForeignFinancialInstitution)
@@ -198,11 +208,11 @@ class CpsoServiceSpec extends SpecBase {
   }
   "CpsoService.areAllCpsosComplete" - {
 
-    "must return true when no account holders require a CPSo" in {
+    "must return true when no holders or CPsos exist" in {
       service.areAllCpsosComplete(answersWith(), reportId) mustBe true
     }
 
-    "must return true when the account holders do not require a CPSo" in {
+    "must return true when the account holders do not require a CPSo and none exist" in {
       val answers = answersWith(
         accountHolders = Map(
           "ah-1" -> individualAccountHolder,
@@ -215,15 +225,15 @@ class CpsoServiceSpec extends SpecBase {
 
     "must return false for a CRS report when an account holder requires a CPSo but none have been added" in {
       val answers = answersWith(
-        accountHolders = Map("ah-1" -> accountHolderRequiringCpso)
+        accountHolders = Map("ah-1" -> crsAccountHolderRequiringCpso)
       )
 
       service.areAllCpsosComplete(answers, reportId) mustBe false
     }
 
-    "must return true for a FATCA report when an account holder requires a CPSo but none have been added" in {
+    "must return true for a FATCA report when an account holder allows a CPSo but none have been added" in {
       val answers = answersWith(
-        accountHolders = Map("ah-1" -> accountHolderRequiringCpso),
+        accountHolders = Map("ah-1" -> fatcaAccountHolderAllowingCpso),
         report = fatcaReportId
       )
 
@@ -235,7 +245,7 @@ class CpsoServiceSpec extends SpecBase {
       "for a CRS report" in {
         val answers = answersWith(
           cpsos = Map("21" -> completeCpso),
-          accountHolders = Map("ah-1" -> accountHolderRequiringCpso)
+          accountHolders = Map("ah-1" -> crsAccountHolderRequiringCpso)
         )
 
         service.areAllCpsosComplete(answers, reportId) mustBe true
@@ -244,7 +254,7 @@ class CpsoServiceSpec extends SpecBase {
       "for a FATCA report" in {
         val answers = answersWith(
           cpsos = Map("21" -> completeCpso),
-          accountHolders = Map("ah-1" -> accountHolderRequiringCpso),
+          accountHolders = Map("ah-1" -> fatcaAccountHolderAllowingCpso),
           report = fatcaReportId
         )
 
@@ -260,7 +270,7 @@ class CpsoServiceSpec extends SpecBase {
             "21" -> completeCpso,
             "22" -> incompleteCpso
           ),
-          accountHolders = Map("ah-1" -> accountHolderRequiringCpso)
+          accountHolders = Map("ah-1" -> crsAccountHolderRequiringCpso)
         )
 
         service.areAllCpsosComplete(answers, reportId) mustBe false
@@ -272,7 +282,7 @@ class CpsoServiceSpec extends SpecBase {
             "21" -> completeCpso,
             "22" -> incompleteCpso
           ),
-          accountHolders = Map("ah-1" -> accountHolderRequiringCpso),
+          accountHolders = Map("ah-1" -> fatcaAccountHolderAllowingCpso),
           report = fatcaReportId
         )
 
@@ -280,16 +290,75 @@ class CpsoServiceSpec extends SpecBase {
       }
     }
 
-    "must return true when CPsos exist but no account holder requires one" in {
+    "must return false when an incomplete CPSo exists even if no account holder requires one" in {
       val answers = answersWith(
         cpsos = Map("21" -> incompleteCpso),
         accountHolders = Map("ah-1" -> individualAccountHolder)
       )
 
+      service.areAllCpsosComplete(answers, reportId) mustBe false
+    }
+
+    "must return true when every existing CPSo is complete and no account holder requires one" in {
+      val answers = answersWith(
+        cpsos = Map("21" -> completeCpso),
+        accountHolders = Map("ah-1" -> individualAccountHolder)
+      )
+
       service.areAllCpsosComplete(answers, reportId) mustBe true
     }
-  }
 
+    "must return false when one of two required CRS holders has no linked CPSo" in {
+      val answers = answersWith(
+        cpsos = Map("21" -> completeCpso),
+        accountHolders = Map(
+          "ah-1" -> crsAccountHolderRequiringCpso,
+          "ah-2" -> crsAccountHolderRequiringCpso.copy(organisationName = Some("Another Ltd"))
+        )
+      )
+
+      service.areAllCpsosComplete(answers, reportId) mustBe false
+    }
+
+    "must return true when one complete CPSo is linked to both required CRS holders" in {
+      val answers = answersWith(
+        cpsos = Map(
+          "21" -> completeCpso.copy(accountHolders = Some(Seq("ah-1", "ah-2")))
+        ),
+        accountHolders = Map(
+          "ah-1" -> crsAccountHolderRequiringCpso,
+          "ah-2" -> crsAccountHolderRequiringCpso.copy(organisationName = Some("Another Ltd"))
+        )
+      )
+
+      service.areAllCpsosComplete(answers, reportId) mustBe true
+    }
+
+    "must return false when a complete CPSo is linked only to a different holder" in {
+      val answers = answersWith(
+        cpsos = Map(
+          "21" -> completeCpso.copy(accountHolders = Some(Seq("ah-2")))
+        ),
+        accountHolders = Map(
+          "ah-1" -> crsAccountHolderRequiringCpso,
+          "ah-2" -> nonMandatoryOrganisationAccountHolder
+        )
+      )
+
+      service.areAllCpsosComplete(answers, reportId) mustBe false
+    }
+
+    "must not use a CPSo from another report to satisfy a required holder" in {
+      val answers = answersWith(
+        accountHolders = Map("ah-1" -> crsAccountHolderRequiringCpso)
+      ).withPage(
+        ControllingOrSubstantialOwnersPage()(fatcaReportId),
+        ControllingOrSubstantialOwners(None, Map("21" -> completeCpso))
+      )
+
+      service.areAllCpsosComplete(answers, reportId) mustBe false
+    }
+  }
   "CpsoService.isCpsoComplete" - {
 
     "must return true when the identified CP-SO is complete" in {

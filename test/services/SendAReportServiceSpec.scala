@@ -25,7 +25,7 @@ import models.manual.filercategory.WhatTypeOfFiler.Foreign
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.ForeignFI
 import models.response.{Address, Country}
 import models.viewModels.{AccountHolder, AccountHolders, AccountId}
-import models.viewModels.TaskStatus.{CannotStartYet, Completed, Incomplete, NotStarted}
+import models.viewModels.TaskStatus.{CannotStartYet, Completed, Incomplete, NotRequired, NotStarted}
 import models.{AccountBalance, AddressNonUk, Currency, ReportId, UkAddress}
 import org.mockito.Mockito.when
 import pages.ReportIdPage
@@ -630,20 +630,20 @@ class SendAReportServiceSpec extends SpecBase {
 
     "cpsoStatus" - {
 
-      "must hide the row without holders, even with a stale confirmation" in {
+      "must show CannotStartYet without holders, even with a stale confirmation" in {
         service.cpsoStatus(
           emptyUserAnswers.withPage(IsCpsoSectionCompletePage(reportId), true),
           reportId
-        ) mustBe None
+        ) mustBe CannotStartYet
       }
 
-      "must hide the row when the holder type is unknown" in {
+      "must show CannotStartYet when the holder type is unknown" in {
         val answers = emptyUserAnswers.withPage(
           AccountHoldersPage()(reportId),
           AccountHolders(None, Map("1" -> AccountHolder()))
         )
 
-        service.cpsoStatus(answers, reportId) mustBe None
+        service.cpsoStatus(answers, reportId) mustBe CannotStartYet
       }
 
       "must use the confirmation and completeness checks for an eligible holder" in {
@@ -673,12 +673,12 @@ class SendAReportServiceSpec extends SpecBase {
           new AccountHolderService()
         )
 
-        service.cpsoStatus(confirmed, report) mustBe Some(Completed)
-        service.cpsoStatus(declined, report) mustBe Some(Incomplete)
+        service.cpsoStatus(confirmed, report) mustBe Completed
+        service.cpsoStatus(declined, report) mustBe Incomplete
 
         when(cpsoService.areAllCpsosComplete(confirmed, report)).thenReturn(false)
 
-        service.cpsoStatus(confirmed, report) mustBe Some(Incomplete)
+        service.cpsoStatus(confirmed, report) mustBe Incomplete
       }
 
       "must remain Incomplete for an eligible CRS organisation with no controlling persons despite a saved Yes" in {
@@ -691,14 +691,14 @@ class SendAReportServiceSpec extends SpecBase {
           )
           .withPage(IsCpsoSectionCompletePage(report), true)
 
-        service.cpsoStatus(answers, report) mustBe Some(Incomplete)
+        service.cpsoStatus(answers, report) mustBe Incomplete
       }
 
       Seq(
         (
           CRS,
           AccountHolder(individualOrOrganisation = Some(IndividualOrOrganisation.Individual)),
-          None
+          CannotStartYet
         ),
         (
           CRS,
@@ -706,7 +706,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.CrsReportablePerson)
           ),
-          None
+          CannotStartYet
         ),
         (
           CRS,
@@ -714,7 +714,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.PassiveNonFinancialEntityThatIsCRSReportable)
           ),
-          None
+          CannotStartYet
         ),
         (
           FATCA,
@@ -722,7 +722,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.NonParticipatingForeignFI)
           ),
-          None
+          CannotStartYet
         ),
         (
           FATCA,
@@ -730,7 +730,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.SpecifiedUSPerson)
           ),
-          None
+          CannotStartYet
         ),
         (
           CRS,
@@ -738,7 +738,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.PassiveNonFinancialWithOneOrMoreControllingPerson)
           ),
-          Some(Incomplete)
+          Incomplete
         ),
         (
           FATCA,
@@ -746,7 +746,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.OwnerDocumentedForeignFinancialInstitution)
           ),
-          Some(Incomplete)
+          Incomplete
         ),
         (
           FATCA,
@@ -754,7 +754,7 @@ class SendAReportServiceSpec extends SpecBase {
             individualOrOrganisation = Some(IndividualOrOrganisation.Organisation),
             accountHolderType = Some(AccountHolderTypes.PassiveNFFEWithSubstantial)
           ),
-          Some(Incomplete)
+          Incomplete
         )
       ).foreach {
         case (regime, holder, expected) =>
@@ -767,6 +767,193 @@ class SendAReportServiceSpec extends SpecBase {
             )
 
             service.cpsoStatus(answers, report) mustBe expected
+          }
+      }
+
+      "must show NotRequired when AH is completed and no holders allow CP/SO" in {
+        val report = reportId.copy(regime = CRS)
+        val answers = emptyUserAnswers
+          .withPage(
+            AccountHoldersPage()(report),
+            AccountHolders(None, Map("holder-id" -> completeIndividualAccountHolder))
+          )
+          .withPage(IsAccountHoldersSectionCompletePage(report), true)
+
+        service.accountHolderStatus(answers, report) mustBe Completed
+        service.cpsoStatus(answers, report) mustBe NotRequired
+      }
+
+      "must show CannotStartYet when AH is not confirmed and no holders allow CP/SO" in {
+        val report = reportId.copy(regime = CRS)
+        val answers = emptyUserAnswers.withPage(
+          AccountHoldersPage()(report),
+          AccountHolders(None, Map("holder-id" -> completeIndividualAccountHolder))
+        )
+
+        service.cpsoStatus(answers, report) mustBe CannotStartYet
+      }
+
+      "with existing controlling persons" - {
+        import models.viewModels.manual.cpso.{ControllingOrSubstantialOwner, ControllingOrSubstantialOwners}
+        import pages.manual.cpso.ControllingOrSubstantialOwnersPage
+
+        val report = reportId.copy(regime = CRS)
+        val completeCp = ControllingOrSubstantialOwner(
+          accountHolders = Some(Seq("holder-id")),
+          organisationName = Some("Controlling organisation"),
+          individualOrOrganisation = Some(models.manual.cpso.IndividualOrOrganisation.Organisation),
+          areTheyBasedInTheUk = Some(true),
+          ukAddressManual = Some(UkAddress("test", None, "test", None, "ABC 123", "GB")),
+          taxResidentCountries = Some(
+            Seq(TaxResidentInformation(Country.GB, Some(true), Some("someTin")))
+          )
+        )
+
+        val withRequiredHolder = emptyUserAnswers.withPage(
+          AccountHoldersPage()(report),
+          AccountHolders(None, Map("holder-id" -> completeOrgAccountHolder))
+        )
+
+        val withCompleteCp = withRequiredHolder.withPage(
+          ControllingOrSubstantialOwnersPage()(report),
+          ControllingOrSubstantialOwners(None, Map("cp-id" -> completeCp))
+        )
+
+        "must remain Incomplete when confirmation is unanswered" in {
+          service.cpsoStatus(withCompleteCp, report) mustBe Incomplete
+        }
+
+        "must remain Incomplete when confirmation is No" in {
+          service.cpsoStatus(
+            withCompleteCp.withPage(IsCpsoSectionCompletePage(report), false),
+            report
+          ) mustBe Incomplete
+        }
+
+        "must show Completed when all required holders are linked and confirmation is Yes" in {
+          service.cpsoStatus(
+            withCompleteCp.withPage(IsCpsoSectionCompletePage(report), true),
+            report
+          ) mustBe Completed
+        }
+
+        "must remain Incomplete when a CP is incomplete despite a saved Yes" in {
+          val answers = withRequiredHolder
+            .withPage(
+              ControllingOrSubstantialOwnersPage()(report),
+              ControllingOrSubstantialOwners(
+                None,
+                Map("cp-id" -> completeCp.copy(organisationName = None))
+              )
+            )
+            .withPage(IsCpsoSectionCompletePage(report), true)
+
+          service.cpsoStatus(answers, report) mustBe Incomplete
+        }
+
+        "must remain Incomplete when one of two required holders has no linked CP" in {
+          val answers = withCompleteCp
+            .withPage(
+              AccountHoldersPage()(report),
+              AccountHolders(
+                None,
+                Map(
+                  "holder-id"       -> completeOrgAccountHolder,
+                  "other-holder-id" -> completeOrgAccountHolder.copy(organisationName = Some("Other organisation"))
+                )
+              )
+            )
+            .withPage(IsCpsoSectionCompletePage(report), true)
+
+          service.cpsoStatus(answers, report) mustBe Incomplete
+        }
+
+        "must show Completed when one complete CP is linked to both required holders" in {
+          val answers = withRequiredHolder
+            .withPage(
+              AccountHoldersPage()(report),
+              AccountHolders(
+                None,
+                Map(
+                  "holder-id"       -> completeOrgAccountHolder,
+                  "other-holder-id" -> completeOrgAccountHolder.copy(organisationName = Some("Other organisation"))
+                )
+              )
+            )
+            .withPage(
+              ControllingOrSubstantialOwnersPage()(report),
+              ControllingOrSubstantialOwners(
+                None,
+                Map("cp-id" -> completeCp.copy(accountHolders = Some(Seq("holder-id", "other-holder-id"))))
+              )
+            )
+            .withPage(IsCpsoSectionCompletePage(report), true)
+
+          service.cpsoStatus(answers, report) mustBe Completed
+        }
+
+        "must keep incomplete CPs accessible when no holders allow CP/SO" in {
+          val answers = emptyUserAnswers
+            .withPage(
+              AccountHoldersPage()(report),
+              AccountHolders(None, Map("holder-id" -> completeIndividualAccountHolder))
+            )
+            .withPage(IsAccountHoldersSectionCompletePage(report), true)
+            .withPage(
+              ControllingOrSubstantialOwnersPage()(report),
+              ControllingOrSubstantialOwners(
+                None,
+                Map("cp-id" -> completeCp.copy(organisationName = None))
+              )
+            )
+            .withPage(IsCpsoSectionCompletePage(report), true)
+
+          service.accountHolderStatus(answers, report) mustBe Completed
+          service.cpsoStatus(answers, report) mustBe Incomplete
+        }
+
+        "must keep existing CPs accessible when no account holders remain" in {
+          val answers = emptyUserAnswers.withPage(
+            ControllingOrSubstantialOwnersPage()(report),
+            ControllingOrSubstantialOwners(None, Map("cp-id" -> ControllingOrSubstantialOwner()))
+          )
+
+          service.cpsoStatus(answers, report) mustBe Incomplete
+        }
+
+        "must not use a CP from another report to satisfy a required holder" in {
+          val otherReport = report.copy(fiId = "other-fi")
+          val answers = withRequiredHolder
+            .withPage(
+              ControllingOrSubstantialOwnersPage()(otherReport),
+              ControllingOrSubstantialOwners(None, Map("cp-id" -> completeCp))
+            )
+            .withPage(IsCpsoSectionCompletePage(report), true)
+
+          service.cpsoStatus(answers, report) mustBe Incomplete
+        }
+      }
+
+      Seq(
+        AccountHolderTypes.OwnerDocumentedForeignFinancialInstitution,
+        AccountHolderTypes.PassiveNFFEWithSubstantial
+      ).foreach {
+        holderType =>
+          s"must preserve optional SO completion for $holderType" in {
+            val report = reportId.copy(regime = FATCA)
+            val answers = emptyUserAnswers.withPage(
+              AccountHoldersPage()(report),
+              AccountHolders(
+                None,
+                Map("holder-id" -> completeOrgAccountHolder.copy(accountHolderType = Some(holderType)))
+              )
+            )
+
+            service.cpsoStatus(answers, report) mustBe Incomplete
+            service.cpsoStatus(
+              answers.withPage(IsCpsoSectionCompletePage(report), true),
+              report
+            ) mustBe Completed
           }
       }
     }

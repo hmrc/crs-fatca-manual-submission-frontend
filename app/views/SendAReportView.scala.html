@@ -34,12 +34,10 @@
    TaskListItemStatus(
     content = Text(messages("sendAReport.status.notStarted"))
    )
-
   case Completed =>
    TaskListItemStatus(
     content = Text(messages("sendAReport.status.completed"))
    )
-
   case Incomplete =>
    TaskListItemStatus(
     tag = Some(Tag(
@@ -47,19 +45,16 @@
      classes = "govuk-tag--blue"
     ))
    )
-
   case CannotStartYet =>
    TaskListItemStatus(
     content = Text(messages("sendAReport.status.cannotstartyet")),
     classes = "govuk-task-list__status--cannot-start-yet"
    )
-
   case NotRequired =>
    TaskListItemStatus(
     content = Text(messages("sendAReport.status.notRequired")),
     classes = "govuk-task-list__status--cannot-start-yet"
    )
-
   case NoStatus =>
    TaskListItemStatus(
     content = Empty
@@ -104,8 +99,6 @@
  )
 }
 
-@* Agreed behaviour: use the backend expiry timestamp.
-   Reads and saves both refresh that timestamp; retain the existing policy. *@
 @deletionDate = @{
  java.time.format.DateTimeFormatter
    .ofPattern("EEEE d MMMM uuuu 'at' h:mma", java.util.Locale.UK)

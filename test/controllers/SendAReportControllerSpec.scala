@@ -65,7 +65,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(mockService.reportingFIStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.fillerStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.sponsorStatus(any(), any())).thenReturn(Incomplete)
-      when(mockService.cpsoStatus(any(), any())).thenReturn(Some(Completed))
+      when(mockService.cpsoStatus(any(), any())).thenReturn(Completed)
       when(mockService.accountStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.accountHolderStatus(any(), any())).thenReturn(CannotStartYet)
       when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(ua)))
@@ -108,7 +108,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(mockService.reportingFIStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.fillerStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.sponsorStatus(any(), any())).thenReturn(Incomplete)
-      when(mockService.cpsoStatus(any(), any())).thenReturn(Some(Completed))
+      when(mockService.cpsoStatus(any(), any())).thenReturn(Completed)
       when(mockService.accountStatus(any(), any())).thenReturn(Incomplete)
       when(mockService.accountHolderStatus(any(), any())).thenReturn(CannotStartYet)
       when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(ua)))
@@ -187,7 +187,7 @@ class SendAReportControllerSpec extends SpecBase {
 
     Seq(CRS, FATCA).foreach {
       regime =>
-        s"must hide CP/SO for a new information report with no holders for $regime" in {
+        s"must show CP/SO as Cannot start yet for a new information report for $regime" in {
           val report = ReportId(regime, 2026, None, "fi")
           val answers = emptyUserAnswers
             .withPage(ReportIdPage, report)
@@ -206,9 +206,17 @@ class SendAReportControllerSpec extends SpecBase {
 
             page.select("h1").text() mustBe s"Send a $regime report for Example Bank for 2026"
             page.title() must startWith(s"Send a $regime report for the financial institution for 2026")
-            page.select(".govuk-task-list__item").size() mustBe (if (regime == CRS) 4 else 6)
-            page.select(".govuk-task-list").text() must not include "Controlling persons"
-            page.select(".govuk-task-list").text() must not include "Substantial owners"
+            page.select(".govuk-task-list__item").size() mustBe (if (regime == CRS) 5 else 7)
+            val cpsoLabel = if (regime == CRS) "Controlling persons" else "Substantial owners"
+
+            val cpsoRow = page
+              .select(".govuk-task-list__item")
+              .asScala
+              .find(_.select(".govuk-task-list__name-and-hint").text() == cpsoLabel)
+              .value
+
+            cpsoRow.select(".govuk-task-list__status").text() mustBe "Cannot start yet"
+            cpsoRow.select("a").size() mustBe 0
 
             val holdersRow = page
               .select(".govuk-task-list__item")
@@ -304,7 +312,7 @@ class SendAReportControllerSpec extends SpecBase {
         }
     }
 
-    "must not let a hidden CP row block Send when the other sections are complete" in {
+    "must allow Send when CP is Not required and the other sections are complete" in {
       val service = mock[SendAReportService]
       val report  = ReportId(CRS, 2026, None, "fi")
 
@@ -317,7 +325,7 @@ class SendAReportControllerSpec extends SpecBase {
       when(service.reportingFIStatus(any(), any())).thenReturn(Completed)
       when(service.accountStatus(any(), any())).thenReturn(Completed)
       when(service.accountHolderStatus(any(), any())).thenReturn(Completed)
-      when(service.cpsoStatus(any(), any())).thenReturn(None)
+      when(service.cpsoStatus(any(), any())).thenReturn(NotRequired)
 
       val application = applicationBuilder(Some(answers))
         .overrides(bind[SendAReportService].toInstance(service))
@@ -331,7 +339,14 @@ class SendAReportControllerSpec extends SpecBase {
         val page = Jsoup.parse(contentAsString(result))
         val send = page.select(".govuk-task-list").last()
 
-        page.select(".govuk-task-list").text() must not include "Controlling persons"
+        val cpsoRow = page
+          .select(".govuk-task-list__item")
+          .asScala
+          .find(_.select(".govuk-task-list__name-and-hint").text() == "Controlling persons")
+          .value
+
+        cpsoRow.select(".govuk-task-list__status").text() mustBe "Not required"
+        cpsoRow.select("a").size() mustBe 0
         send.select(".govuk-task-list__status").text() mustBe "Incomplete"
         send.select("a").attr("href") mustBe controllers.routes.UnderConstructionController.onPageLoad().url
 

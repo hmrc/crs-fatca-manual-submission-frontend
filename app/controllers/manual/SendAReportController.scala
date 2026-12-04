@@ -66,11 +66,9 @@ class SendAReportController @Inject() (
             accountHolders = Option.unless(isNilReport)(
               service.accountHolderStatus(request.userAnswers, request.reportId)
             ),
-            controllingPersons = Option
-              .unless(isNilReport)(
-                service.cpsoStatus(request.userAnswers, request.reportId)
-              )
-              .flatten,
+            controllingPersons = Option.unless(isNilReport)(
+              service.cpsoStatus(request.userAnswers, request.reportId)
+            ),
             userAnswers = request.userAnswers,
             reportId = request.reportId,
             isNilReport = isNilReport,

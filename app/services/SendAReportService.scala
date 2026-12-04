@@ -19,7 +19,7 @@ package services
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.accountHolders.{AccountHolderTypes, IndividualOrOrganisation}
 import models.viewModels.TaskStatus
-import models.viewModels.TaskStatus.{CannotStartYet, Completed, Incomplete, NotStarted}
+import models.viewModels.TaskStatus.{CannotStartYet, Completed, Incomplete, NotRequired, NotStarted}
 import models.{ReportId, UserAnswers}
 import pages.QuestionPage
 import pages.manual.account.{AccountsPage, IsAccountsSectionCompletedPage}
@@ -124,34 +124,38 @@ class SendAReportService @Inject() (
     }
   }
 
-  def cpsoStatus(userAnswers: UserAnswers, reportId: ReportId): Option[TaskStatus] =
-    Option.when(
-      userAnswers.get(AccountHoldersPage()(reportId)).exists {
-        holders =>
-          holders.accountHolders.valuesIterator.exists {
-            holder =>
-              holder.individualOrOrganisation.contains(IndividualOrOrganisation.Organisation) &&
-              (reportId.regime match {
-                case CRS =>
-                  holder.accountHolderType.contains(
-                    AccountHolderTypes.PassiveNonFinancialWithOneOrMoreControllingPerson
-                  )
+  def cpsoStatus(userAnswers: UserAnswers, reportId: ReportId): TaskStatus = {
+    val hasEligibleAccountHolders = userAnswers.get(AccountHoldersPage()(reportId)).exists {
+      holders =>
+        holders.accountHolders.valuesIterator.exists {
+          holder =>
+            holder.individualOrOrganisation.contains(IndividualOrOrganisation.Organisation) &&
+            (reportId.regime match {
+              case CRS =>
+                holder.accountHolderType.contains(
+                  AccountHolderTypes.PassiveNonFinancialWithOneOrMoreControllingPerson
+                )
 
-                case FATCA =>
-                  holder.accountHolderType.contains(
-                    AccountHolderTypes.OwnerDocumentedForeignFinancialInstitution
-                  ) ||
-                  holder.accountHolderType.contains(
-                    AccountHolderTypes.PassiveNFFEWithSubstantial
-                  )
+              case FATCA =>
+                holder.accountHolderType.contains(
+                  AccountHolderTypes.OwnerDocumentedForeignFinancialInstitution
+                ) ||
+                holder.accountHolderType.contains(
+                  AccountHolderTypes.PassiveNFFEWithSubstantial
+                )
 
-                case _ => false
-              })
-          }
-      }
-    ) {
+              case _ => false
+            })
+        }
+    }
+
+    if (!hasEligibleAccountHolders && cpsoService.existingCpsos(userAnswers, reportId).isEmpty) {
+      if (accountHolderStatus(userAnswers, reportId) == Completed) NotRequired
+      else CannotStartYet
+    } else {
       reportingCPSOCompleteStatus(userAnswers, reportId)
     }
+  }
 
   private def sponsorRequiredPages(using reportId: ReportId): Seq[QuestionPage[_]] =
     List(
