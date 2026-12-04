@@ -317,6 +317,19 @@ object XmlMarshaller {
         {payment.amount.amount}</ftc:PaymentAmnt>
     </ftc:Payment>.withPrefixRecursive(reportId.parentPrefix)
 
+  private def accountBalanceToXml(account: AccountType): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount =>
+        <crs:AccountBalance currCode={crsAccount.balance.currency.code}>
+          {crsAccount.balance.amount}
+        </crs:AccountBalance>
+
+      case fatcaAccount: FatcaAccount =>
+        <ftc:AccountBalance currCode={fatcaAccount.balance.currency.code}>
+          {fatcaAccount.balance.amount}
+        </ftc:AccountBalance>
+    }
+
   private def getCrsAccountNumber(account: CrsAccount, reportId: ReportId): NodeSeq = {
     val accountNumber = account.numberType
       .map(
@@ -324,25 +337,14 @@ object XmlMarshaller {
           <crs:AccountNumber AcctNumberType={numType.xmlValue} UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={
             account.isClosed.toString
           } DormantAccount={account.isDormant.toString}>
-        {account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
+            {account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
       )
       .getOrElse(<crs:AccountNumber UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={account.isClosed.toString} DormantAccount={
         account.isDormant.toString
       }>
         {account.accountIdentifier.id}</crs:AccountNumber>)
-    val ddProcedureAndBalance = <crs:DDProcedure>{account.wasOpenInRP.xmlValue}</crs:DDProcedure> ++ <crs:AccountBalance currCode={
-      account.balance.currency.code
-    }>{account.balance.amount}</crs:AccountBalance>
-    val typeAndBalance = <crs:AccountType>{account.accountType}</crs:AccountType> ++ account.payments.flatMap(
-      payment => createPaymentType(payment, reportId)
-    )
-    val maybeJoint = account.howManyJointHolders
-      .map(
-        holders => <crs:JointAccount><crs:Number>
-          {holders}</crs:Number></crs:JointAccount>
-      )
-      .getOrElse(NodeSeq.Empty)
-    accountNumber ++ ddProcedureAndBalance ++ typeAndBalance ++ maybeJoint
+
+    accountNumber
   }
 
   private def getFatcaAccountNumber(ac: FatcaAccount, reportId: ReportId): NodeSeq =
@@ -351,22 +353,60 @@ object XmlMarshaller {
         numType => <ftc:AccountNumber AcctNumberType={numType.xmlValue}>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>
       )
       .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>
-      {ac.isClosed}</ftc:AccountClosed>.flatMap(
-      _ ++ <ftc:AccountBalance currCode={ac.balance.currency.code}>
-        {ac.balance.amount}</ftc:AccountBalance>
-        ++ ac.payments.flatMap(
+      {ac.isClosed}</ftc:AccountClosed>
+
+  private def accountNumberToXml(account: AccountType, reportId: ReportId): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount     => getCrsAccountNumber(crsAccount, reportId)
+      case fatcaAccount: FatcaAccount => getFatcaAccountNumber(fatcaAccount, reportId)
+    }
+
+  // Everything that follows the account holders
+  private def accountTotalsToXml(account: AccountType, reportId: ReportId): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount =>
+        accountBalanceToXml(crsAccount) ++
+          crsAccount.payments.flatMap(
+            payment => createPaymentType(payment, reportId)
+          ) ++
+          <crs:DDProcedure>
+            {crsAccount.wasOpenInRP.xmlValue}
+          </crs:DDProcedure> ++
+          <crs:AccountType>
+            {crsAccount.accountType}
+          </crs:AccountType> ++
+          crsAccount.howManyJointHolders
+            .map(
+              holders => <crs:JointAccount>
+                <crs:Number>
+                  {holders}
+                </crs:Number>
+              </crs:JointAccount>
+            )
+            .getOrElse(NodeSeq.Empty)
+
+      case fatcaAccount: FatcaAccount =>
+        accountBalanceToXml(fatcaAccount) ++ fatcaAccount.payments.flatMap(
           payment => createPaymentType(payment, reportId)
         )
-    )
+    }
 
+  // AccountReport order (CrsXML_v3.0.xsd / FatcaXML_v2.0.1.xsd):
+  //   CRS  : DocSpec, AccountNumber, AccountHolder*, ControllingPerson*, AccountBalance, Payment*, DDProcedure, AccountType, JointAccount?
+  //   FATCA: DocSpec, AccountNumber, AccountClosed?, AccountHolder, SubstantialOwner*, AccountBalance, Payment*, CARRef?, AdditionalData?
   // todo remove ReportingGroup wrapper
   def toAccountReport(account: AccountType, reportId: ReportId)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
-    // TODO docSpec logic
+    // TODO docSpec logic: DocSpec is the first child of AccountReport
     val accountSpecifics = wrapElement(
       "AccountReport",
       reportId
-    )(getAccountData(account, reportId) ++ accountHolderAndMaybeSoCp)
-    wrapElement("ReportingGroup", reportId)(accountSpecifics)
+    )(
+      accountNumberToXml(account, reportId) ++
+        accountHolderAndMaybeSoCp ++
+        accountTotalsToXml(account, reportId)
+    )
+    accountSpecifics
+    // wrapElement("ReportingGroup", reportId)(accountSpecifics)
   }
 
 }

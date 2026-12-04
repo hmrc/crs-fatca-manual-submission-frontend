@@ -42,7 +42,7 @@ import utils.manual.XmlMarshaller
 
 import java.time.LocalDate
 import scala.language.postfixOps
-import scala.xml.{Elem, NodeSeq}
+import scala.xml.{Elem, NodeSeq, Null, TopScope}
 
 class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
@@ -86,6 +86,16 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     cpTypes = Seq(OwnershipOfLegalPerson),
     selfCert = selfCert
   )
+
+  private def wrapElement(elementName: String, reportId: ReportId)(children: NodeSeq): Elem =
+    Elem(
+      prefix = reportId.parentPrefix,
+      label = elementName,
+      attributes = Null,
+      scope = TopScope,
+      minimizeEmpty = false,
+      child = children*
+    )
 
   val substantialOwner = SubstantialOwner(
     individualName = models.manual.cpso.IndividualName("James", "Bond"),
@@ -707,7 +717,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           isClosed = true,
           payments = payments
         )
-        val result = XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so)
+        val result = wrapElement("ReportingGroup", repId)(XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so))
         result.prefix mustEqual "ftc"
         result.label mustEqual "ReportingGroup"
         (result \ "AccountReport" \ "Payment").size mustEqual 2
@@ -740,7 +750,8 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           accountType = Depository,
           payments = payments :+ Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "100"))
         )
-        val result = XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+        val result =
+          wrapElement("ReportingGroup", repId.copy(regime = CRS))(XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp))
         println(result.toString)
         result.prefix mustEqual "crs"
         result.label mustEqual "ReportingGroup"
@@ -785,7 +796,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               isClosed = true,
               payments = payments
             )
-            val result = XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so)
+            val result = wrapElement("ReportingGroup", repId)(XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so))
             (result \ "AccountReport" \ "AccountNumber").head.text.trim mustEqual s"account1$expected"
         }
       }
@@ -816,7 +827,9 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               accountType = Depository,
               payments = payments :+ Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "100"))
             )
-            val result = XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+            val result = wrapElement("ReportingGroup", repId.copy(regime = CRS))(
+              XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+            )
             (result \ "AccountReport" \ "AccountNumber").head.text.trim mustEqual s"account1$expected"
         }
 
@@ -929,6 +942,55 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       println(result)
       childLabels(result) mustEqual
         Seq("Individual", "CtrlgPersonType", "SelfCert")
+    }
+
+    "must create a CRS AccountReport as AccountNumber, AccountHolder, ControllingPerson, AccountBalance, Payment*, DDProcedure, AccountType, JointAccount" in {
+      val payments = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
+      val crsAccount = CrsAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        isUndocumented = false,
+        isDormant = false,
+        isClosed = false,
+        wasOpenInRP = models.manual.account.WasAccountOpen.Yes,
+        accountBalance = AccountBalance(Currency.GBP, "200"),
+        howManyJointHolders = Some(2),
+        accountType = Depository,
+        payments = payments
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(crsAccount, reportId)(
+          XmlMarshaller.toIndividualType(crsIndividualAccountHolder) ++ XmlMarshaller.toIndividualType(controllingPerson)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+      println(accountReport)
+      childLabels(accountReport) mustEqual
+        Seq("AccountNumber", "AccountHolder", "ControllingPerson", "AccountBalance", "Payment", "DDProcedure", "AccountType", "JointAccount")
+    }
+
+    "must emit a FATCA AccountReport as AccountNumber, AccountClosed, AccountHolder, SubstantialOwner, AccountBalance, Payment*" in {
+      val payments = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
+      val fatcaAccount = FatcaAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        balance = AccountBalance(Currency.GBP, "200"),
+        isClosed = true,
+        payments = payments
+      )
+      val fatcaReportId = reportId.copy(regime = FATCA)
+      val result = wrapElement("ReportingGroup", fatcaReportId)(
+        XmlMarshaller.toAccountReport(fatcaAccount, fatcaReportId)(
+          XmlMarshaller.toOrganisationPartyType(fatcaAh) ++ XmlMarshaller.toIndividualType(substantialOwner)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+
+      childLabels(accountReport) mustEqual
+        Seq("AccountNumber", "AccountClosed", "AccountHolder", "SubstantialOwner", "AccountBalance", "Payment")
     }
   }
 
