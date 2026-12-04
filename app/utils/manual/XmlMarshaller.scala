@@ -56,9 +56,7 @@ object XmlMarshaller {
       residency.taxIdentifierNumber
         .map(
           taxId =>
-            <sfa:TIN issuedBy={residency.country.code}>
-          {taxId.escapeSpecialCharacters}
-        </sfa:TIN>
+            <sfa:TIN issuedBy={residency.country.code}>{taxId.escapeSpecialCharacters}</sfa:TIN>
               .copy(prefix = repId.getChildPrefix(true), label = repId.tinLabel)
         )
         .getOrElse(NodeSeq.Empty)
@@ -76,9 +74,7 @@ object XmlMarshaller {
 
   private def ukAddressToAddressFix(address: UkAddress, repId: ReportId): NodeSeq =
     <sfa:Address>
-      <sfa:CountryCode>
-        {address.country}
-      </sfa:CountryCode>
+      <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
         <sfa:Street>
           {address.addressLine1.escapeSpecialCharacters}
@@ -104,9 +100,7 @@ object XmlMarshaller {
 
   private def nonUkAddressToAddressFix(address: AddressNonUk, repId: ReportId): NodeSeq =
     <sfa:Address>
-      <sfa:CountryCode>
-        {address.country}
-      </sfa:CountryCode>
+      <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
         <sfa:Street>
           {address.addressLine1.escapeSpecialCharacters}
@@ -142,18 +136,12 @@ object XmlMarshaller {
   private def crsAccountHolderToXml(selfCertification: SelfCertification, interestTypes: Seq[EquityInterestType]): NodeSeq =
     NodeSeq.fromSeq(
       interestTypes.map(
-        intType => <crs:EquityInterestType>
-          {intType.xmlValue}
-        </crs:EquityInterestType>
+        intType => <crs:EquityInterestType>{intType.xmlValue}</crs:EquityInterestType>
       )
-    ) ++ <crs:SelfCert>
-      {selfCertification.toString}
-    </crs:SelfCert>
+    ) ++ <crs:SelfCert>{selfCertification.toString}</crs:SelfCert>
 
   private def accountHolderToXml(accountHolderType: String, reportId: ReportId): NodeSeq =
-    <ftc:AcctHolderType>
-      {accountHolderType}
-    </ftc:AcctHolderType>.copy(prefix = reportId.parentPrefix)
+    <ftc:AcctHolderType>{accountHolderType}</ftc:AcctHolderType>.copy(prefix = reportId.parentPrefix)
 
   // Schema order:
   //   CRS  AccountHolder_Type        : EquityInterestType*, SelfCert, (Individual | (Organisation, AcctHolderType))
@@ -254,9 +242,7 @@ object XmlMarshaller {
         country
           .map(
             countOfBirth => <sfa:CountryInfo>
-              <sfa:CountryCode>
-                {countOfBirth.country}
-              </sfa:CountryCode>
+              <sfa:CountryCode>{countOfBirth.country}</sfa:CountryCode>
             </sfa:CountryInfo>
           )
           .getOrElse(NodeSeq.Empty)
@@ -308,21 +294,16 @@ object XmlMarshaller {
   private def createPaymentType(payment: Payment, reportId: ReportId): NodeSeq =
     <ftc:Payment>
       <ftc:Type>{payment.paymentType.toString}</ftc:Type>
-      <ftc:PaymentAmnt currCode={payment.amount.currency.code}>
-        {payment.amount.amount}</ftc:PaymentAmnt>
+      <ftc:PaymentAmnt currCode={payment.amount.currency.code}>{payment.amount.amount}</ftc:PaymentAmnt>
     </ftc:Payment>.withPrefixRecursive(reportId.parentPrefix)
 
   private def accountBalanceToXml(account: AccountType): NodeSeq =
     account match {
       case crsAccount: CrsAccount =>
-        <crs:AccountBalance currCode={crsAccount.balance.currency.code}>
-          {crsAccount.balance.amount}
-        </crs:AccountBalance>
+        <crs:AccountBalance currCode={crsAccount.balance.currency.code}>{crsAccount.balance.amount}</crs:AccountBalance>
 
       case fatcaAccount: FatcaAccount =>
-        <ftc:AccountBalance currCode={fatcaAccount.balance.currency.code}>
-          {fatcaAccount.balance.amount}
-        </ftc:AccountBalance>
+        <ftc:AccountBalance currCode={fatcaAccount.balance.currency.code}>{fatcaAccount.balance.amount}</ftc:AccountBalance>
     }
 
   private def getCrsAccountNumber(account: CrsAccount, reportId: ReportId): NodeSeq = {
@@ -331,13 +312,11 @@ object XmlMarshaller {
         numType =>
           <crs:AccountNumber AcctNumberType={numType.xmlValue} UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={
             account.isClosed.toString
-          } DormantAccount={account.isDormant.toString}>
-            {account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
+          } DormantAccount={account.isDormant.toString}>{account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
       )
       .getOrElse(<crs:AccountNumber UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={account.isClosed.toString} DormantAccount={
         account.isDormant.toString
-      }>
-        {account.accountIdentifier.id}</crs:AccountNumber>)
+      }>{account.accountIdentifier.id}</crs:AccountNumber>)
 
     accountNumber
   }
@@ -347,8 +326,7 @@ object XmlMarshaller {
       .map(
         numType => <ftc:AccountNumber AcctNumberType={numType.xmlValue}>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>
       )
-      .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>
-      {ac.isClosed}</ftc:AccountClosed>
+      .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>{ac.isClosed}</ftc:AccountClosed>
 
   private def accountNumberToXml(account: AccountType, reportId: ReportId): NodeSeq =
     account match {
@@ -364,18 +342,12 @@ object XmlMarshaller {
           crsAccount.payments.flatMap(
             payment => createPaymentType(payment, reportId)
           ) ++
-          <crs:DDProcedure>
-            {crsAccount.wasOpenInRP.xmlValue}
-          </crs:DDProcedure> ++
-          <crs:AccountType>
-            {crsAccount.accountType}
-          </crs:AccountType> ++
+          <crs:DDProcedure>{crsAccount.wasOpenInRP.xmlValue}</crs:DDProcedure> ++
+          <crs:AccountType>{crsAccount.accountType}</crs:AccountType> ++
           crsAccount.howManyJointHolders
             .map(
               holders => <crs:JointAccount>
-                <crs:Number>
-                  {holders}
-                </crs:Number>
+                <crs:Number>{holders}</crs:Number>
               </crs:JointAccount>
             )
             .getOrElse(NodeSeq.Empty)
