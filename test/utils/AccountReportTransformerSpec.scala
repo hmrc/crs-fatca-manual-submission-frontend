@@ -430,11 +430,6 @@ class AccountReportTransformerSpec extends SpecBase {
           Left(MissingField("Missing individualOrOrganisation"))
       }
 
-      "must fail when there is no individualOrOrganisation for cpso" in {
-        transform(cpsos = Seq(individualCpso().copy(individualOrOrganisation = None))) mustBe
-          Left(MissingField("Missing individualOrOrganisation"))
-      }
-
       "must fail when an organisation CRS account holder has no accountHolderType" in {
         transform(accountHolders = Seq(organisationHolder.copy(accountHolderType = None))) mustBe
           Left(MissingField("AccountHolder missing accountHolderType"))

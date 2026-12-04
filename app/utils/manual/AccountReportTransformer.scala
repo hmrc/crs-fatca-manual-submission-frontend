@@ -154,9 +154,8 @@ object AccountReportTransformer {
   // cpsos
   private def toCpso(cpso: ControllingOrSubstantialOwner, reportId: ReportId): Either[MappingError, Party] =
     cpso.individualOrOrganisation match {
-      case Some(CpsoIndividual)   => toIndividualCpso(cpso, reportId)
       case Some(CpsoOrganisation) => toOrganisationCpso(cpso, reportId)
-      case None                   => Left(MissingField("Missing individualOrOrganisation"))
+      case _                      => toIndividualCpso(cpso, reportId)
     }
 
   private def toIndividualCpso(cpso: ControllingOrSubstantialOwner, reportId: ReportId): Either[MappingError, Party] =
