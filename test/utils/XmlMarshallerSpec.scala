@@ -21,12 +21,12 @@ import models.NumberType.Iban
 import models.SubmissionsConstants.{CRS, FATCA}
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder, SubstantialOwner}
-import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFIWithFiler, Sponsor}
+import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFI, ReportingFIWithFiler, Sponsor}
 import models.manual.account.PaymentType.CRSDividends
 import models.manual.account.WhatAccountType.Depository
 import models.manual.account.{AccountNumber, AccountPaymentsAmount}
 import models.manual.accountHolders.*
-import models.manual.accountHolders.EquityInterestType.{BeneficiaryEquivalent, SettlorOfTrust}
+import models.manual.accountHolders.EquityInterestType.{BeneficiaryEquivalent, SettlorOfTrust, TrusteeOfTrust}
 import models.manual.accountHolders.OrganisationCrs.PassiveWithMultiplePersons
 import models.manual.accountHolders.OrganisationFatca.OwnerDocumented
 import models.manual.accountHolders.SelfCertification.{NotReported, Yes}
@@ -35,15 +35,21 @@ import models.manual.filercategory.WhatTypeOfFiler.Registered
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
 import models.manual.*
 import models.response.Country
-import models.{AccountBalance, AddressNonUk, Currency, ReportId, UkAddress}
+import models.{AccountBalance, AddressNonUk, Currency, DocSpec, DocTypeIndic, ReportId, UkAddress}
 import org.scalatest.PrivateMethodTester
 import org.scalatest.matchers.should.Matchers.{should, shouldEqual}
 import utils.manual.XmlMarshaller
+
 import java.time.LocalDate
 import scala.language.postfixOps
-import scala.xml.{Elem, NodeSeq}
+import scala.xml.{Elem, NodeSeq, Null, TopScope}
 
 class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
+
+  def childLabels(element: Elem): Seq[String] =
+    element.child.collect {
+      case child: Elem => child.label
+    }
 
   val nonUkAddress = AddressNonUk(addressLine1 = "Middle of nowhere",
                                   addressLine2 = None,
@@ -60,9 +66,9 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
     reportId = reportId,
-    interestType = Some(SettlorOfTrust),
+    interestTypes = Seq(SettlorOfTrust),
     selfCert = NotReported
   )
 
@@ -80,18 +86,35 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(models.manual.cpso.IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
     reportId = reportId,
-    cpType = OwnershipOfLegalPerson,
+    cpTypes = Seq(OwnershipOfLegalPerson),
     selfCert = selfCert
   )
+
+  private def wrapElement(elementName: String, reportId: ReportId)(children: NodeSeq): Elem =
+    Elem(
+      prefix = reportId.parentPrefix,
+      label = elementName,
+      attributes = Null,
+      scope = TopScope,
+      minimizeEmpty = false,
+      child = children*
+    )
 
   val substantialOwner = SubstantialOwner(
     individualName = models.manual.cpso.IndividualName("James", "Bond"),
     dateOfBirth = Some(IndividualDateOfBirth(LocalDate.of(1999, 12, 12))),
     placeOfBirth = Some(models.manual.cpso.IndividualPlaceOfBirth(Some("London"), Some("Greater London"), "GB")),
     address = ukAddress,
-    residency = Seq.empty,
+    residency = Seq(residency),
+    reportId = reportId.copy(regime = FATCA)
+  )
+
+  val orgSubstantialOwner = OrgPartyType.SubstantialOwner(
+    name = "Fatca Org",
+    address = ukAddress,
+    residency = Seq(residency),
     reportId = reportId.copy(regime = FATCA)
   )
   "XmlMarshaller" - {
@@ -359,14 +382,19 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     "crsAccountHolderToXml" - {
       val crsAccountHolderToXml = PrivateMethod[NodeSeq](Symbol("crsAccountHolderToXml"))
       "must create account holder type when Equity type is provided" in {
-        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Some(SettlorOfTrust))
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Seq(SettlorOfTrust))
         result.head.prefix mustEqual "crs"
         result.size mustEqual 2
-        result.head.text.trim mustEqual Yes.toString
-        result.last.text.trim mustEqual SettlorOfTrust.xmlValue
+        result.head.text.trim mustEqual SettlorOfTrust.xmlValue
+        result.last.text.trim mustEqual Yes.toString
+      }
+      "must create one equity interest type per provided type" in {
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(Yes, Seq(SettlorOfTrust, TrusteeOfTrust))
+        result.size mustEqual 3
+        result.map(_.text.trim) mustEqual Seq(SettlorOfTrust.xmlValue, TrusteeOfTrust.xmlValue, Yes.toString)
       }
       "must create account holder type when Equity type is NOT provided" in {
-        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(NotReported, None)
+        val result = XmlMarshaller invokePrivate crsAccountHolderToXml(NotReported, Seq.empty)
         result.head.prefix mustEqual "crs"
         result.size mustEqual 1
         result.head.text.trim mustEqual NotReported.toString
@@ -453,7 +481,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val result   = XmlMarshaller invokePrivate createBirthInfo(reportId, None, None, None, Some(RegionBirthInfo("north east")))
         result.size mustEqual 1
         result.head.prefix mustEqual "sfa"
-        (result \ "CitySubEntity").text.trim mustEqual "north east"
+        (result \ "CitySubentity").text.trim mustEqual "north east"
         (result \ "BirthDate") mustBe empty
         (result \ "City") mustBe empty
         (result \ "CountryInfo") mustBe empty
@@ -473,7 +501,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         testCases.foreach {
           case (escapeChar, expected) =>
             val result = XmlMarshaller invokePrivate createBirthInfo(reportId, None, None, None, Some(RegionBirthInfo(s"north east$escapeChar")))
-            (result \ "CitySubEntity").text.trim mustEqual s"north east$expected"
+            (result \ "CitySubentity").text.trim mustEqual s"north east$expected"
         }
       }
     }
@@ -482,7 +510,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       val createCPInfo = PrivateMethod[NodeSeq](Symbol("createCPInfo"))
       "must create controlling person type and self cert when called" in {
         val yes    = models.manual.cpso.CpsoSelfCertification.Yes
-        val result = XmlMarshaller invokePrivate createCPInfo(yes, SeniorManagingOfficial)
+        val result = XmlMarshaller invokePrivate createCPInfo(yes, Seq(SeniorManagingOfficial))
         result.head.prefix mustEqual "crs"
         result.size mustEqual 2
         result.last.text.trim mustEqual yes.toString
@@ -499,7 +527,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           residency = Seq(residency),
           reportId = reportId,
           accountHolderType = PassiveWithMultiplePersons,
-          interestType = Some(BeneficiaryEquivalent),
+          interestTypes = Seq(BeneficiaryEquivalent),
           selfCert = Yes
         )
 
@@ -527,7 +555,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           residency = Seq(residency),
           reportId = reportId,
           accountHolderType = PassiveWithMultiplePersons,
-          interestType = None,
+          interestTypes = Seq.empty,
           selfCert = Yes
         )
 
@@ -568,11 +596,12 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "Sponsor"
         (result \ "AcctHolderType") mustBe empty
         result.head.prefix mustEqual "ftc"
-        (result \ "Organisation" \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
+        (result \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
         (result \ "SelfCert") mustBe empty
         (result \ "FilerCategory").text.trim mustEqual DirectNonFinancial.xmlValue
         (result \ "FilerCategory").head.prefix mustEqual "ftc"
@@ -588,11 +617,12 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "ReportingFI"
         (result \ "AcctHolderType") mustBe empty
         result.head.prefix mustEqual "ftc"
-        (result \ "Organisation" \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
+        (result \ "Address" \ "AddressFix").head.prefix mustEqual "sfa"
         (result \ "SelfCert") mustBe empty
         (result \ "FilerCategory").text.trim mustEqual Registered.xmlValue
         (result \ "FilerCategory").head.prefix mustEqual "ftc"
@@ -617,7 +647,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               residency = Seq(residency),
               reportId = reportId,
               accountHolderType = PassiveWithMultiplePersons,
-              interestType = Some(BeneficiaryEquivalent),
+              interestTypes = Seq(BeneficiaryEquivalent),
               selfCert = Yes
             )
 
@@ -631,6 +661,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       "CrsIndividualAccountHolder" in {
 
         val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+        println(result)
         result.prefix mustEqual "crs"
         result.label mustEqual "AccountHolder"
         (result \ "AcctHolderType") mustBe empty
@@ -640,7 +671,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -655,7 +686,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -672,7 +703,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         (result \ "Individual" \ "Name" \ "LastName").text.trim mustBe "Bond"
         (result \ "Individual" \ "BirthInfo" \ "BirthDate").text.trim mustBe LocalDate.of(1999, 12, 12).toString
         (result \ "Individual" \ "BirthInfo" \ "City").text.trim mustBe "London"
-        (result \ "Individual" \ "BirthInfo" \ "CitySubEntity").text.trim mustBe "Greater London"
+        (result \ "Individual" \ "BirthInfo" \ "CitySubentity").text.trim mustBe "Greater London"
         (result \ "Individual" \ "BirthInfo" \ "CountryInfo" \ "CountryCode").text.trim mustBe "GB"
       }
 
@@ -692,7 +723,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           isClosed = true,
           payments = payments
         )
-        val result = XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so)
+        val result = wrapElement("ReportingGroup", repId)(XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so))
         result.prefix mustEqual "ftc"
         result.label mustEqual "ReportingGroup"
         (result \ "AccountReport" \ "Payment").size mustEqual 2
@@ -725,7 +756,8 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           accountType = Depository,
           payments = payments :+ Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "100"))
         )
-        val result = XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+        val result =
+          wrapElement("ReportingGroup", repId.copy(regime = CRS))(XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp))
         println(result.toString)
         result.prefix mustEqual "crs"
         result.label mustEqual "ReportingGroup"
@@ -770,7 +802,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               isClosed = true,
               payments = payments
             )
-            val result = XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so)
+            val result = wrapElement("ReportingGroup", repId)(XmlMarshaller.toAccountReport(fatcAccount, repId)(fatcaAccountHolder ++ so))
             (result \ "AccountReport" \ "AccountNumber").head.text.trim mustEqual s"account1$expected"
         }
       }
@@ -801,7 +833,9 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
               accountType = Depository,
               payments = payments :+ Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "100"))
             )
-            val result = XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+            val result = wrapElement("ReportingGroup", repId.copy(regime = CRS))(
+              XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp)
+            )
             (result \ "AccountReport" \ "AccountNumber").head.text.trim mustEqual s"account1$expected"
         }
 
@@ -810,4 +844,285 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
   }
 
+  "schema element order" - {
+
+    val crsAccountHolder = CrsAccountHolder(
+      name = "CRS Org Ltd",
+      address = ukAddress,
+      residency = Seq(residency),
+      reportId = reportId,
+      accountHolderType = PassiveWithMultiplePersons,
+      interestTypes = Seq(BeneficiaryEquivalent, SettlorOfTrust),
+      selfCert = Yes
+    )
+
+    "must creaate a CRS AccountHolder as EquityInterestType*, SelfCert, Organisation, AcctHolderType" in {
+      val result = XmlMarshaller.toOrganisationPartyType(crsAccountHolder)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("EquityInterestType", "EquityInterestType", "SelfCert", "Organisation", "AcctHolderType")
+    }
+
+    "must create a FATCA Account as Organisation, AcctHolderType" in {
+      val result = XmlMarshaller.toOrganisationPartyType(fatcaAh)
+      println(result)
+      childLabels(result) mustEqual Seq("Organisation", "AcctHolderType")
+    }
+
+    "must create a FATCA Substantial owner as Organisation" in {
+      val result = XmlMarshaller.toOrganisationPartyType(orgSubstantialOwner)
+      println(result)
+      childLabels(result) mustEqual Seq("Organisation")
+    } // orgSubstantialOwner
+
+    "must create a CRS ReportingFI as ResCountryCode, Name, Address without the Organization wrapper" in {
+      val reportingFi = ReportingFI(
+        name = "First FI",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
+      println(result)
+      childLabels(result) mustEqual Seq("ResCountryCode", "IN", "Name", "Address")
+      (result \ "Organisation") mustBe empty
+    }
+
+    "must create a FATCA ReportingFI with filer as ResCountryCode, TIN, Name, Address, FilerCategory" in {
+      val reportingFi = ReportingFIWithFiler(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = Registered
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
+      println(result)
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
+    }
+
+    "must creat a Sponsor as ResCountryCode, TIN, Name, Address, FilerCategory" in {
+      val sponsor = Sponsor(
+        name = "Sponsor Ltd",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = DirectNonFinancial
+      )
+      val result = XmlMarshaller.toOrganisationPartyType(sponsor)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
+    }
+
+    "must create a CRS individual AccountHolder as EquityInterestType*, SelfCert, Individual" in {
+      val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("EquityInterestType", "SelfCert", "Individual")
+    }
+
+    "must create a SubstantialOwner as Individual" in {
+      val result = XmlMarshaller.toIndividualType(substantialOwner)
+      println(result)
+      childLabels(result) mustEqual Seq("Individual")
+    }
+
+    "SubstantialOwner Individual sub elements must be ResCountryCode, TIN, Name, Address, BirthInfo" in {
+      val result = XmlMarshaller.toIndividualType(substantialOwner)
+
+      childLabels(result) mustEqual Seq("Individual")
+      childLabels((result \ "Individual").head.asInstanceOf[Elem]) mustEqual
+        Seq("ResCountryCode", "TIN", "Name", "Address", "BirthInfo")
+    }
+
+    "must create a ControllingPerson as Individual, CtrlgPersonType*, SelfCert" in {
+      val result = XmlMarshaller.toIndividualType(controllingPerson)
+      println(result)
+      childLabels(result) mustEqual
+        Seq("Individual", "CtrlgPersonType", "SelfCert")
+    }
+
+    "must create a CRS AccountReport as AccountNumber, AccountHolder, ControllingPerson, AccountBalance, Payment*, DDProcedure, AccountType, JointAccount" in {
+      val payments = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
+      val crsAccount = CrsAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        isUndocumented = false,
+        isDormant = false,
+        isClosed = false,
+        wasOpenInRP = models.manual.account.WasAccountOpen.Yes,
+        accountBalance = AccountBalance(Currency.GBP, "200"),
+        howManyJointHolders = Some(2),
+        accountType = Depository,
+        payments = payments
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(crsAccount, reportId)(
+          XmlMarshaller.toIndividualType(crsIndividualAccountHolder) ++ XmlMarshaller.toIndividualType(controllingPerson)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+      println(accountReport)
+      childLabels(accountReport) mustEqual
+        Seq("AccountNumber", "AccountHolder", "ControllingPerson", "AccountBalance", "Payment", "DDProcedure", "AccountType", "JointAccount")
+    }
+
+    "must emit a FATCA AccountReport as AccountNumber, AccountClosed, AccountHolder, SubstantialOwner, AccountBalance, Payment*" in {
+      val payments = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
+      val fatcaAccount = FatcaAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        balance = AccountBalance(Currency.GBP, "200"),
+        isClosed = true,
+        payments = payments
+      )
+      val fatcaReportId = reportId.copy(regime = FATCA)
+      val result = wrapElement("ReportingGroup", fatcaReportId)(
+        XmlMarshaller.toAccountReport(fatcaAccount, fatcaReportId)(
+          XmlMarshaller.toOrganisationPartyType(fatcaAh) ++ XmlMarshaller.toIndividualType(substantialOwner)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+      println(accountReport)
+      childLabels(accountReport) mustEqual
+        Seq("AccountNumber", "AccountClosed", "AccountHolder", "SubstantialOwner", "AccountBalance", "Payment")
+    }
+  }
+
+  "DocSpec" - {
+    val docRefId = "GB-2025-FI-0001"
+
+    "must marshal a CRS DocSpec with stf children" in {
+      val result = XmlMarshaller.docSpecToXml(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId), reportId)
+
+      result.prefix mustEqual "crs"
+      result.label mustEqual "DocSpec"
+      childLabels(result) mustEqual Seq("DocTypeIndic", "DocRefId")
+      result.child.collect {
+        case child: Elem => child.prefix
+      }.toSeq mustEqual Seq("stf", "stf")
+      (result \ "DocTypeIndic").text mustEqual "OECD1"
+      (result \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must marshal a FATCA DocSpec with ftc children" in {
+      val result = XmlMarshaller.docSpecToXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), reportId.copy(regime = FATCA))
+
+      result.prefix mustEqual "ftc"
+      childLabels(result) mustEqual Seq("DocTypeIndic", "DocRefId")
+
+      (result \ "DocTypeIndic").text mustEqual "FATCA1"
+      (result \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec last in a CRS ReportingFI" in {
+      val reportingFi = ReportingFI(name = "First FI", address = nonUkAddress, residency = Seq(residency), reportId = reportId)
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "IN", "Name", "Address", "DocSpec")
+      (result \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec last in a FATCA ReportingFI, after the filer category" in {
+      val reportingFi = ReportingFIWithFiler(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = Registered
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory", "DocSpec")
+    }
+
+    "must place the DocSpec last in a FATCA Sponsor, after the filer category" in {
+      val sponsor = Sponsor(
+        name = "FATCA Org",
+        address = nonUkAddress,
+        residency = Seq(residency),
+        reportId = reportId.copy(regime = FATCA),
+        filerCategory = DirectNonFinancial
+      )
+
+      val result = XmlMarshaller.toOrganisationPartyType(sponsor, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))
+
+      childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory", "DocSpec")
+    }
+
+    "must place the DocSpec first in a CRS AccountReport" in {
+      val crsAccount = CrsAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        isUndocumented = false,
+        isDormant = false,
+        isClosed = false,
+        wasOpenInRP = models.manual.account.WasAccountOpen.Yes,
+        accountBalance = AccountBalance(Currency.GBP, "200"),
+        howManyJointHolders = None,
+        accountType = Depository,
+        payments = List.empty
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(crsAccount, reportId, Some(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId)))(
+          XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
+        )
+      )
+
+      println(result)
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+
+      childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountHolder", "AccountBalance", "DDProcedure", "AccountType")
+      (accountReport \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+    }
+
+    "must place the DocSpec first in a FATCA AccountReport" in {
+      val fatcaAccount = FatcaAccount(
+        numberType = Some(Iban),
+        accountIdentifier = AccountNumber("account1"),
+        balance = AccountBalance(Currency.GBP, "200"),
+        isClosed = false,
+        payments = List.empty
+      )
+
+      val result = wrapElement("ReportingGroup", reportId)(
+        XmlMarshaller.toAccountReport(fatcaAccount, reportId.copy(regime = FATCA), Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId)))(
+          XmlMarshaller.toOrganisationPartyType(fatcaAh)
+        )
+      )
+
+      val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
+
+      childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountClosed", "AccountHolder", "AccountBalance")
+    }
+  }
+
+  "fatca Nil report" - {
+    val docRefId = "GB-2025-FI-0001"
+
+    "must marshal a Fatca NilReport" in {
+      val result = XmlMarshaller.buildFatcaNilReportXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), reportId.copy(regime = FATCA))
+
+      result.prefix mustEqual "ftc"
+      result.label mustEqual "ReportingGroup"
+      println(result)
+      childLabels(result) mustEqual Seq("NilReport")
+      result.child.collect {
+        case child: Elem => child.prefix
+      }.toSeq mustEqual Seq("ftc")
+
+      (result \ "NilReport" \ "DocSpec" \ "DocTypeIndic").text mustEqual "FATCA1"
+      (result \ "NilReport" \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"
+      (result \ "NilReport" \ "NoAccountToReport").text mustEqual "yes"
+    }
+  }
 }
