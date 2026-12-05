@@ -257,6 +257,7 @@ class AccountReportSpec extends SpecBase {
 
       val result = AccountReport.accountReports(answers, reportId)
 
+      result.size mustEqual 1
       result.map(_.account.accountId.value) mustBe Seq("49")
       result.find(_.account.accountId == AccountId("49")).map(_.accountHolder.getName()) mustBe
         Some("Account Holder")

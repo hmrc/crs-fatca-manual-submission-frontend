@@ -79,22 +79,6 @@ private[manual] object AccountReportGrouping {
       .get(AccountPage(reportId, accountHolderId))
       .getOrElse(Set.empty[AccountId])
 
-  private def cpsosForAccountHolders(
-    userAnswers: UserAnswers,
-    accountHolderIds: Seq[AccountHolderId]
-  )(implicit reportId: ReportId): Seq[(CPSOId, ControllingOrSubstantialOwner)] = {
-    val accountHolderIdSet = accountHolderIds.toSet
-
-    ControllingOrSubstantialOwners
-      .existingCpsos(userAnswers)
-      .sortBy(
-        (cpsoId, cpso) => (cpso.creationDateTime, cpsoId.value)
-      )
-      .filter(
-        (cpsoId, _) => linkedAccountHolderIds(userAnswers, cpsoId).exists(accountHolderIdSet.contains)
-      )
-  }
-
   private def cpsosGroupedByAccountHolder(
     userAnswers: UserAnswers,
     accountHolderIds: Seq[AccountHolderId]
