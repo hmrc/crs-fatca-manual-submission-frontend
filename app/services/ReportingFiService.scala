@@ -20,7 +20,7 @@ import com.google.inject.Inject
 import models.SubmissionsConstants.CRS
 import models.manual.OrgPartyType.{ReportingFI, ReportingFIWithFiler}
 import models.manual.filercategory.WhatTypeOfFiler
-import models.manual.{OrgPartyType, TaxResidentInformation}
+import models.manual.TaxResidentInformation
 import models.response.{AddressDetails, Country, FIDetail}
 import models.{AddressModel, AddressNonUk, ReportId, UserAnswers}
 import pages.manual.filercategory.WhatTypeOfFilerPage
@@ -71,7 +71,7 @@ class ReportingFiService @Inject() () {
       country = addressDetails.CountryCode.getOrElse("")
     )
 
-  private def toReportingFI(fiDetail: FIDetail, reportId: ReportId) =
+  private def toReportingFI(fiDetail: FIDetail, reportId: ReportId): Option[ReportingFI] =
     Some(ReportingFI(fiDetail.FIName, toAddress(fiDetail.AddressDetails), toTaxResidentInformation(fiDetail), reportId))
 
 }

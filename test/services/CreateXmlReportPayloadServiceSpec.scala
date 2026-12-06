@@ -17,25 +17,235 @@
 package services
 
 import base.SpecBase
+import models.SubmissionsConstants.FATCA
+import models.TypeOfReport.{Information, NilReport}
+import models.manual.AccountType.CrsAccount
+import models.manual.OrgPartyType
+import models.manual.account.{AccountNumber, WasAccountOpen, WhatAccountType}
+import models.manual.account.report.AccountReportForMarshaller
+import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
+import models.manual.xml.{CreateXmlReportPayload, XmlRegime, XmlReportType}
+import models.response.{AddressDetails, FIDetail}
+import models.{AccountBalance, Currency, DocTypeIndic, NumberType, ReportId, TypeOfReport, UkAddress, UserAnswers}
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.when
+import pages.manual.reportdetails.TypeOfReportPage
+import pages.manual.sponsor.HaveSponsorPage
+import utils.manual.MissingField
 
 class CreateXmlReportPayloadServiceSpec extends SpecBase {
-  val mockViewFiService                   = mock[ViewFIService]
-  val mockReportingFiService              = mock[ReportingFiService]
-  val mockSponsorService                  = mock[SponsorService]
-  val mockAccountReportTransformerService = mock[AccountReportTransformerService]
 
-  "createXmlReportPayload" - {
-    "CRS" - {
-      "Return expected request payload for a CRS nil report" in {}
-      "Return expected request payload for a CRS new report" in {}
+  private val mockSponsorService                  = mock[SponsorService]
+  private val mockReportingFiService              = mock[ReportingFiService]
+  private val mockAccountReportTransformerService = mock[AccountReportTransformerService]
+
+  private val service = new CreateXmlReportPayloadService(
+    mockSponsorService,
+    mockReportingFiService,
+    mockAccountReportTransformerService
+  )
+
+  private val fatcaReportId = reportId.copy(regime = FATCA)
+
+  private val ukAddress = UkAddress("1 Street", None, "Leeds", None, "LS1 1AA", "GB")
+
+  private val fiDetail = FIDetail(
+    FIID = "TES683373339",
+    FIName = "First FI",
+    SubscriptionID = "subscription-id",
+    TINDetails = None,
+    GIIN = None,
+    IsFIUser = true,
+    AddressDetails = AddressDetails("1 Street", None, None, None, Some("GB"), None),
+    PrimaryContactDetails = None,
+    SecondaryContactDetails = None
+  )
+
+  private def reportingFi(report: ReportId = reportId): OrgPartyType.ReportingFI =
+    OrgPartyType.ReportingFI("First FI", ukAddress, Seq.empty, report)
+
+  private def sponsor(report: ReportId = fatcaReportId): OrgPartyType.Sponsor =
+    OrgPartyType.Sponsor("Sponsor Ltd", ukAddress, Seq.empty, report, DirectNonFinancial)
+
+  private val crsAccount = CrsAccount(
+    numberType = Some(NumberType.Iban),
+    accountIdentifier = AccountNumber("ACC-49"),
+    isUndocumented = false,
+    isDormant = false,
+    isClosed = false,
+    wasOpenInRP = WasAccountOpen.Yes,
+    accountBalance = AccountBalance(Currency.GBP, "100"),
+    howManyJointHolders = None,
+    accountType = WhatAccountType.Depository,
+    payments = List.empty
+  )
+
+  private val transformedReports = Seq(AccountReportForMarshaller(account = crsAccount))
+
+  private def answers(
+    reportType: TypeOfReport = Information,
+    haveSponsor: Option[Boolean] = None,
+    report: ReportId = reportId
+  ): UserAnswers = {
+    val withReportType = emptyUserAnswers.withPage(TypeOfReportPage, reportType)
+
+    haveSponsor.fold(withReportType)(
+      value => withReportType.withPage(HaveSponsorPage()(using report), value)
+    )
+  }
+
+  "CreateXmlReportPayloadService.createXmlReportPayload" - {
+
+    "for a CRS report" - {
+
+      "must build a nil report payload with no account reports or reporting FI" in {
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport), fiDetail, reportId).futureValue
+
+        result mustBe CreateXmlReportPayload(
+          messageRefId = "ref-1",
+          xmlRegime = XmlRegime.XML_CRS,
+          reportType = XmlReportType.NilReport,
+          reportId = reportId,
+          messageTypeIndic = Some("CRS703")
+        )
+      }
+
+      "must build a new information payload with the transformed account reports and the reporting FI" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi()))
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).futureValue
+
+        result.messageRefId mustBe "ref-1"
+        result.xmlRegime mustBe XmlRegime.XML_CRS
+        result.reportType mustBe XmlReportType.NewInformation
+        result.reportId mustBe reportId
+        result.accountReports mustBe transformedReports
+        result.reportFi mustBe Some(reportingFi())
+        result.sponsor mustBe None
+        result.messageTypeIndic mustBe Some("CRS703")
+        result.DocTypeIndic mustBe Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+      }
+
+      "must fail when the reporting FI cannot be found" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(None)
+
+        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).failed.futureValue mustBe
+          MissingReportingFI()
+      }
+
+      "must fail with the mapping message when the account reports cannot be transformed" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Left(MissingField("Missing address")))
+
+        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).failed.futureValue mustBe
+          AccountReportsMissingInformation("Missing address")
+      }
     }
 
-    "FATCA" - {
-      "Return expected request payload for a FATCA nil report  a sponsor" in {}
-      "Return expected request payload for a FATCA nil report without a sponsor" in {}
-      "Return expected request payload for a FATCA new report a sponsor" in {}
-      "Return expected request payload for a FATCA new report without a sponsor" in {}
+    "for a FATCA report" - {
+
+      "must build a nil report payload with a sponsor" in {
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(Some(sponsor()))
+
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(true), fatcaReportId), fiDetail, fatcaReportId).futureValue
+
+        result.xmlRegime mustBe XmlRegime.XML_FATCA
+        result.reportType mustBe XmlReportType.NilReport
+        result.reportFi mustBe Some(reportingFi(fatcaReportId))
+        result.sponsor mustBe Some(sponsor())
+        result.accountReports mustBe empty
+        result.DocTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+      }
+
+      "must build a nil report payload without a sponsor" in {
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(false), fatcaReportId), fiDetail, fatcaReportId).futureValue
+
+        result.sponsor mustBe None
+        result.reportFi mustBe Some(reportingFi(fatcaReportId))
+      }
+
+      "must fail a nil report when a sponsor is required but cannot be found" in {
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(true), fatcaReportId), fiDetail, fatcaReportId)
+
+        result.failed.futureValue.getMessage mustBe "Missing Sponsor"
+      }
+
+      "must fail a nil report when the reporting FI cannot be found" in {
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+
+        result.failed.futureValue.getMessage mustBe "Missing ReportingFi"
+      }
+
+      "must build a new information payload with a sponsor" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(Some(sponsor()))
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(true), fatcaReportId), fiDetail, fatcaReportId).futureValue
+
+        result.xmlRegime mustBe XmlRegime.XML_FATCA
+        result.reportType mustBe XmlReportType.NewInformation
+        result.accountReports mustBe transformedReports
+        result.reportFi mustBe Some(reportingFi(fatcaReportId))
+        result.sponsor mustBe Some(sponsor())
+        result.DocTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+      }
+
+      "must build a new information payload without a sponsor" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId).futureValue
+
+        result.sponsor mustBe None
+        result.reportFi mustBe Some(reportingFi(fatcaReportId))
+      }
+
+      "must fail a new information report when a sponsor is required but cannot be found" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(true), fatcaReportId), fiDetail, fatcaReportId)
+
+        result.failed.futureValue.getMessage mustBe "Missing Sponsor"
+      }
+
+      "must fail a new information report when the reporting FI cannot be found" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(None)
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+
+        result.failed.futureValue mustBe MissingReportingFI()
+      }
+
+      "must fail a new information report when the account reports cannot be transformed" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Left(MissingField("Missing address")))
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+
+        result.failed.futureValue.getMessage mustBe "Missing information"
+      }
     }
 
+    "when the report type is missing" - {
+
+      "must fail the payload creation" in {
+        service.createXmlReportPayload("ref-1", emptyUserAnswers, fiDetail, reportId).failed.futureValue mustBe
+          MissingReportType()
+      }
+    }
   }
 }

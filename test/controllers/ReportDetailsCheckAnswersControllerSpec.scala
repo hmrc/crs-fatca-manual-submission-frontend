@@ -20,11 +20,12 @@ import base.SpecBase
 import connectors.DatabaseConnector
 import models.CrsOrFatca.Crs
 import models.FiIdentifiers
+import models.TypeOfReport.Information
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 import org.mockito.Mockito.{verify, when}
 import pages.FiDetailsPage
-import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
@@ -46,6 +47,7 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
       .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
       .withPage(ReportingYearPage, year)
       .withPage(CrsOrFatcaPage, Crs)
+      .withPage(TypeOfReportPage, Information)
 
     "must return OK and the correct view for a GET" in {
       val mockUtil = mock[CheckAnswersViewModel]

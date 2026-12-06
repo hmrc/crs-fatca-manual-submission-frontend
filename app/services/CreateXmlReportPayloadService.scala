@@ -24,6 +24,7 @@ import models.manual.xml.XmlReportType.{NewInformation, NilReport as XmlNilRepor
 import models.manual.xml.{CreateXmlReportPayload, XmlReportType}
 import models.response.FIDetail
 import models.{DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
+import pages.manual.reportdetails.TypeOfReportPage
 import pages.manual.sponsor.HaveSponsorPage
 import utils.manual.MissingField
 
@@ -42,51 +43,85 @@ final case class AccountReportsMissingInformation(errorMessage: String) extends 
   val message = errorMessage
 }
 
+final case class MissingReportType() extends XmlReportPayloadError {
+  val message = s"Expected report type missing"
+}
+
 class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                                                reportingFiService: ReportingFiService,
                                                accountReportTransformerService: AccountReportTransformerService
 ) {
 
   def createXmlReportPayload(messageRefId: String, userAnswers: UserAnswers, fiDetail: FIDetail, reportId: ReportId): Future[CreateXmlReportPayload] = {
-    val xmlRegime     = if reportId.regime == CRS then XML_CRS else XML_FATCA
-    val xmlReportType = reportTypeOf(reportId.reportType)
+    val xmlRegime = if reportId.regime == CRS then XML_CRS else XML_FATCA
 
-    (xmlRegime, xmlReportType) match {
-      case (XML_CRS, XmlNilReport) =>
-        Future.successful(
-          CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some("CRS703"))
-        )
-      case (XML_CRS, NewInformation) =>
-        accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
-          case Right(reports) =>
-            reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
-              case Some(reportingFi) =>
-                Future.successful(
-                  CreateXmlReportPayload(
-                    messageRefId,
-                    xmlRegime,
-                    xmlReportType,
-                    reportId,
-                    accountReports = reports,
-                    reportFi = Some(reportingFi),
-                    sponsor = None,
-                    messageTypeIndic = Some("CRS703"),
-                    DocTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
-                  )
-                )
-              case None =>
-                Future.failed(MissingReportingFI())
-            }
-          case Left(error) =>
-            error match {
-              case MissingField(msg) =>
-                Future.failed(AccountReportsMissingInformation(msg))
-            }
+    reportTypeOf(userAnswers).fold(
+      error => Future.failed(error),
+      xmlReportType =>
+        (xmlRegime, xmlReportType) match {
+          case (XML_CRS, XmlNilReport) =>
+            Future.successful(
+              CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some("CRS703"))
+            )
+          case (XML_CRS, NewInformation) =>
+            accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
+              case Right(reports) =>
+                reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
+                  case Some(reportingFi) =>
+                    Future.successful(
+                      CreateXmlReportPayload(
+                        messageRefId,
+                        xmlRegime,
+                        xmlReportType,
+                        reportId,
+                        accountReports = reports,
+                        reportFi = Some(reportingFi),
+                        sponsor = None,
+                        messageTypeIndic = Some("CRS703"),
+                        DocTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+                      )
+                    )
+                  case None =>
+                    Future.failed(MissingReportingFI())
+                }
+              case Left(error) =>
+                error match {
+                  case MissingField(msg) =>
+                    Future.failed(AccountReportsMissingInformation(msg))
+                }
 
-        }
-      case (XML_FATCA, NewInformation) =>
-        accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
-          case Right(reports) =>
+            }
+          case (XML_FATCA, NewInformation) =>
+            accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
+              case Right(reports) =>
+                reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
+                  case Some(reportingFi) =>
+                    val sponsor = sponsorService.getSponsor(userAnswers, reportId)
+                    if (userAnswers.get(HaveSponsorPage()(reportId)).contains(true) && sponsor.isEmpty) {
+                      Future.failed(new Exception("Missing Sponsor"))
+                    } else {
+                      Future.successful(
+                        CreateXmlReportPayload(
+                          messageRefId,
+                          xmlRegime,
+                          xmlReportType,
+                          reportId,
+                          accountReports = reports,
+                          reportFi = Some(reportingFi),
+                          sponsor = sponsor,
+                          messageTypeIndic = Some("CRS703"),
+                          DocTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+                        )
+                      )
+                    }
+
+                  case None =>
+                    Future.failed(MissingReportingFI())
+                }
+              case Left(error) =>
+                Future.failed(new Exception("Missing information"))
+            }
+          case (XML_FATCA, XmlNilReport) =>
             reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
               case Some(reportingFi) =>
                 val sponsor = sponsorService.getSponsor(userAnswers, reportId)
@@ -99,48 +134,23 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                       xmlRegime,
                       xmlReportType,
                       reportId,
-                      accountReports = reports,
                       reportFi = Some(reportingFi),
                       sponsor = sponsor,
-                      messageTypeIndic = Some("CRS703"),
                       DocTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
                     )
                   )
                 }
-
               case None =>
-                Future.failed(MissingReportingFI())
+                Future.failed(new Exception("Missing ReportingFi"))
             }
-          case Left(error) =>
-            Future.failed(new Exception("Missing information"))
         }
-      case (XML_FATCA, XmlNilReport) =>
-        reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
-          case Some(reportingFi) =>
-            val sponsor = sponsorService.getSponsor(userAnswers, reportId)
-            if (userAnswers.get(HaveSponsorPage()(reportId)).contains(true) && sponsor.isEmpty) {
-              Future.failed(new Exception("Missing Sponsor"))
-            } else {
-              Future.successful(
-                CreateXmlReportPayload(
-                  messageRefId,
-                  xmlRegime,
-                  xmlReportType,
-                  reportId,
-                  reportFi = Some(reportingFi),
-                  sponsor = sponsor,
-                  DocTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
-                )
-              )
-            }
-          case None =>
-            Future.failed(new Exception("Missing ReportingFi"))
-        }
-    }
+    )
   }
 
-  private def reportTypeOf(typeOfReport: TypeOfReport): XmlReportType = typeOfReport match {
-    case Information => NewInformation
-    case NilReport   => XmlNilReport
-  }
+  private def reportTypeOf(userAnswers: UserAnswers): Either[XmlReportPayloadError, XmlReportType] =
+    userAnswers.get(TypeOfReportPage) match {
+      case Some(Information) => Right(NewInformation)
+      case Some(NilReport)   => Right(XmlNilReport)
+      case None              => Left(MissingReportType())
+    }
 }
