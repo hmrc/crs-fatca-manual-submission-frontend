@@ -21,7 +21,15 @@ import models.SubmissionsConstants.CRS
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation, NilReport as XmlNilReport}
-import models.manual.xml.{AccountReportsMissingInformation, CreateXmlReportPayload, MissingReportType, MissingReportingFI, MissingSponsor, XmlReportPayloadError, XmlReportType}
+import models.manual.xml.{
+  AccountReportsMissingInformation,
+  CreateXmlReportPayload,
+  MissingReportType,
+  MissingReportingFI,
+  MissingSponsor,
+  XmlReportPayloadError,
+  XmlReportType
+}
 import models.response.FIDetail
 import models.{DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
 import pages.manual.reportdetails.TypeOfReportPage

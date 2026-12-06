@@ -24,7 +24,15 @@ import models.manual.OrgPartyType
 import models.manual.account.{AccountNumber, WasAccountOpen, WhatAccountType}
 import models.manual.account.report.AccountReportForMarshaller
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
-import models.manual.xml.{AccountReportsMissingInformation, CreateXmlReportPayload, MissingReportType, MissingReportingFI, MissingSponsor, XmlRegime, XmlReportType}
+import models.manual.xml.{
+  AccountReportsMissingInformation,
+  CreateXmlReportPayload,
+  MissingReportType,
+  MissingReportingFI,
+  MissingSponsor,
+  XmlRegime,
+  XmlReportType
+}
 import models.response.{AddressDetails, FIDetail}
 import models.{AccountBalance, Currency, DocTypeIndic, NumberType, ReportId, TypeOfReport, UkAddress, UserAnswers}
 import org.mockito.ArgumentMatchers.any
