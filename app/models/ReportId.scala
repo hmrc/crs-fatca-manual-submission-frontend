@@ -21,7 +21,12 @@ import play.api.libs.json.{Json, OFormat}
 
 import java.time.{LocalDateTime, ZoneOffset}
 
-case class ReportId(regime: RegimeType, reportingYear: Int, uploadedTime: Option[LocalDateTime] = None, fiId: String) {
+case class ReportId(regime: RegimeType,
+                    reportingYear: Int,
+                    uploadedTime: Option[LocalDateTime] = None,
+                    fiId: String,
+                    reportType: TypeOfReport = TypeOfReport.Information
+) {
 
   private def mayBeUploadedTimeStampInKey: Option[String] =
     uploadedTime.map {

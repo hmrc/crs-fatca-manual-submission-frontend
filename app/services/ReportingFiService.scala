@@ -28,7 +28,7 @@ import pages.manual.sponsor.HaveSponsorPage
 
 class ReportingFiService @Inject() () {
 
-  def getReportingFi(fiDetail: FIDetail, userAnswers: UserAnswers, reportId: ReportId): Option[OrgPartyType] =
+  def getReportingFi(fiDetail: FIDetail, userAnswers: UserAnswers, reportId: ReportId): Option[ReportingFI | ReportingFIWithFiler] =
     reportId.regime match {
       case CRS =>
         toReportingFI(fiDetail, reportId)

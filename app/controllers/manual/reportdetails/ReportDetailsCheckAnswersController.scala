@@ -21,7 +21,7 @@ import controllers.actions.*
 import models.{ReportId, UserAnswers}
 import pages.*
 import pages.manual.FINamePage
-import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
@@ -66,7 +66,8 @@ class ReportDetailsCheckAnswersController @Inject() (
         fiDetail   <- request.userAnswers.get(FiDetailsPage)
         crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
         year       <- request.userAnswers.get(ReportingYearPage)
-      } yield (ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId), fiDetail.fiName)
+        reportType <- request.userAnswers.get(TypeOfReportPage)
+      } yield (ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, reportType), fiDetail.fiName)
 
       reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))) {
         (reportId, fiName) =>
