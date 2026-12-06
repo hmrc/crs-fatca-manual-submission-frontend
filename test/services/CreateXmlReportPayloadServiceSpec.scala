@@ -24,7 +24,7 @@ import models.manual.OrgPartyType
 import models.manual.account.{AccountNumber, WasAccountOpen, WhatAccountType}
 import models.manual.account.report.AccountReportForMarshaller
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
-import models.manual.xml.{CreateXmlReportPayload, XmlRegime, XmlReportType}
+import models.manual.xml.{AccountReportsMissingInformation, CreateXmlReportPayload, MissingReportType, MissingReportingFI, MissingSponsor, XmlRegime, XmlReportType}
 import models.response.{AddressDetails, FIDetail}
 import models.{AccountBalance, Currency, DocTypeIndic, NumberType, ReportId, TypeOfReport, UkAddress, UserAnswers}
 import org.mockito.ArgumentMatchers.any
@@ -99,14 +99,16 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
     "for a CRS report" - {
 
       "must build a nil report payload with no account reports or reporting FI" in {
-        val result = service.createXmlReportPayload("ref-1", answers(NilReport), fiDetail, reportId).futureValue
+        val result = service.createXmlReportPayload("ref-1", answers(NilReport), fiDetail, reportId)
 
-        result mustBe CreateXmlReportPayload(
-          messageRefId = "ref-1",
-          xmlRegime = XmlRegime.XML_CRS,
-          reportType = XmlReportType.NilReport,
-          reportId = reportId,
-          messageTypeIndic = Some("CRS703")
+        result mustBe Right(
+          CreateXmlReportPayload(
+            messageRefId = "ref-1",
+            xmlRegime = XmlRegime.XML_CRS,
+            reportType = XmlReportType.NilReport,
+            reportId = reportId,
+            messageTypeIndic = Some("CRS703")
+          )
         )
       }
 
@@ -114,7 +116,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi()))
 
-        val result = service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).futureValue
+        val result = service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).getOrElse(fail("Expected Payload but got error"))
 
         result.messageRefId mustBe "ref-1"
         result.xmlRegime mustBe XmlRegime.XML_CRS
@@ -131,15 +133,15 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(transformedReports))
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(None)
 
-        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).failed.futureValue mustBe
-          MissingReportingFI()
+        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId) mustBe
+          Left(MissingReportingFI())
       }
 
       "must fail with the mapping message when the account reports cannot be transformed" in {
         when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Left(MissingField("Missing address")))
 
-        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId).failed.futureValue mustBe
-          AccountReportsMissingInformation("Missing address")
+        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId) mustBe
+          Left(AccountReportsMissingInformation("Missing address"))
       }
     }
 
@@ -149,7 +151,9 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
         when(mockSponsorService.getSponsor(any(), any())).thenReturn(Some(sponsor()))
 
-        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(true), fatcaReportId), fiDetail, fatcaReportId).futureValue
+        val result = service
+          .createXmlReportPayload("ref-1", answers(NilReport, Some(true), fatcaReportId), fiDetail, fatcaReportId)
+          .getOrElse(fail("Expected Payload but got error"))
 
         result.xmlRegime mustBe XmlRegime.XML_FATCA
         result.reportType mustBe XmlReportType.NilReport
@@ -163,7 +167,9 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
         when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
 
-        val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(false), fatcaReportId), fiDetail, fatcaReportId).futureValue
+        val result = service
+          .createXmlReportPayload("ref-1", answers(NilReport, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+          .getOrElse(fail("Expected Payload but got error"))
 
         result.sponsor mustBe None
         result.reportFi mustBe Some(reportingFi(fatcaReportId))
@@ -175,7 +181,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
 
         val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(true), fatcaReportId), fiDetail, fatcaReportId)
 
-        result.failed.futureValue.getMessage mustBe "Missing Sponsor"
+        result mustBe Left(MissingSponsor())
       }
 
       "must fail a nil report when the reporting FI cannot be found" in {
@@ -183,7 +189,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
 
         val result = service.createXmlReportPayload("ref-1", answers(NilReport, Some(false), fatcaReportId), fiDetail, fatcaReportId)
 
-        result.failed.futureValue.getMessage mustBe "Missing ReportingFi"
+        result mustBe Left(MissingReportingFI())
       }
 
       "must build a new information payload with a sponsor" in {
@@ -191,7 +197,9 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
         when(mockSponsorService.getSponsor(any(), any())).thenReturn(Some(sponsor()))
 
-        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(true), fatcaReportId), fiDetail, fatcaReportId).futureValue
+        val result = service
+          .createXmlReportPayload("ref-1", answers(Information, Some(true), fatcaReportId), fiDetail, fatcaReportId)
+          .getOrElse(fail("Expected Payload but got error"))
 
         result.xmlRegime mustBe XmlRegime.XML_FATCA
         result.reportType mustBe XmlReportType.NewInformation
@@ -206,7 +214,9 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
         when(mockSponsorService.getSponsor(any(), any())).thenReturn(None)
 
-        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId).futureValue
+        val result = service
+          .createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+          .getOrElse(fail("Expected Payload but got error"))
 
         result.sponsor mustBe None
         result.reportFi mustBe Some(reportingFi(fatcaReportId))
@@ -219,7 +229,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
 
         val result = service.createXmlReportPayload("ref-1", answers(Information, Some(true), fatcaReportId), fiDetail, fatcaReportId)
 
-        result.failed.futureValue.getMessage mustBe "Missing Sponsor"
+        result mustBe Left(MissingSponsor())
       }
 
       "must fail a new information report when the reporting FI cannot be found" in {
@@ -228,7 +238,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
 
         val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
 
-        result.failed.futureValue mustBe MissingReportingFI()
+        result mustBe Left(MissingReportingFI())
       }
 
       "must fail a new information report when the account reports cannot be transformed" in {
@@ -236,15 +246,15 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
 
         val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
 
-        result.failed.futureValue.getMessage mustBe "Missing information"
+        result mustBe Left(AccountReportsMissingInformation("Missing address"))
       }
     }
 
     "when the report type is missing" - {
 
       "must fail the payload creation" in {
-        service.createXmlReportPayload("ref-1", emptyUserAnswers, fiDetail, reportId).failed.futureValue mustBe
-          MissingReportType()
+        service.createXmlReportPayload("ref-1", emptyUserAnswers, fiDetail, reportId) mustBe
+          Left(MissingReportType())
       }
     }
   }
