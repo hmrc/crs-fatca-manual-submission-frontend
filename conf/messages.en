@@ -1389,3 +1389,13 @@ cpso.removeCPSO.heading = Are you sure you want to remove the {0} {1}?
 cpso.removeCPSO.para = Before you can send your report, you must make sure that account holders link to a {0} if needed.
 cpso.removeCPSO.error.required = Select yes if you are sure you want to remove the {0}
 cpso.removeCPSO.banner = {0} {1} removed.
+
+reportSent.title = CRS report successfully sent
+reportSent.heading = CRS report successfully sent
+reportSent.panel.dateTime = on 4 December 2026 at 1:12pm
+reportSent.reportInformation.key = Report information
+reportSent.messageRefId.key = MessageRefId information
+reportSent.messageRefId.value = Your new information has the MessageRefId {0}
+reportSent.financialInstitution.key = Financial institution
+reportSent.reportingPeriod.key = Reporting period
+reportSent.para.1 = We have sent a confirmation email to {0}
