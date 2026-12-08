@@ -16,10 +16,9 @@
 
 package services
 
-import models.SubmissionsConstants.CRS
-import models.viewModels.AccountHolders
 import models.viewModels.manual.cpso.{CPSOId, ControllingOrSubstantialOwner}
 import models.{ReportId, UserAnswers}
+import pages.manual.accountHolders.AccountHoldersPage
 import pages.manual.cpso.ControllingOrSubstantialOwnersPage
 
 import java.time.Instant
@@ -54,24 +53,22 @@ class CpsoService {
       .headOption
       .getOrElse(false)
 
-  def areAllCpsosComplete(userAnswers: UserAnswers, reportId: ReportId): Boolean =
-    if (!accountHoldersRequireCpso(userAnswers, reportId)) {
-      true
-    } else {
-      existingCpsos(userAnswers, reportId) match {
-        case Seq() => reportId.regime != CRS
-        case cpsos =>
-          cpsos.forall {
-            case (_, cpso) => cpso.isComplete(reportId.regime)
+  def areAllCpsosComplete(userAnswers: UserAnswers, reportId: ReportId): Boolean = {
+    val cpsos = existingCpsos(userAnswers, reportId).map(_._2)
+
+    val linkedAccountHolderIds = cpsos
+      .flatMap(_.accountHolders.getOrElse(Seq.empty))
+      .toSet
+
+    val requiredAccountHoldersAreLinked =
+      userAnswers.get(AccountHoldersPage()(reportId)).forall {
+        holders =>
+          holders.accountHolders.forall {
+            case (holderId, holder) =>
+              !holder.cpsoIsMandatory(reportId.regime) || linkedAccountHolderIds.contains(holderId)
           }
       }
-    }
 
-  private def accountHoldersRequireCpso(userAnswers: UserAnswers, reportId: ReportId): Boolean =
-    AccountHolders
-      .existingAccountHolders(userAnswers)(using reportId)
-      .exists {
-        case (_, accountHolder) =>
-          accountHolder.canHaveCPSO() && accountHolder.organisationName.nonEmpty
-      }
+    cpsos.forall(_.isComplete(reportId.regime)) && requiredAccountHoldersAreLinked
+  }
 }
