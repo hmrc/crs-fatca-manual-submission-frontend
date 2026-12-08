@@ -24,7 +24,7 @@ import models.{ReportId, UserAnswers}
 import pages.QuestionPage
 import pages.manual.account.{AccountsPage, IsAccountsSectionCompletedPage}
 import pages.manual.accountHolders.{AccountHoldersPage, IsAccountHoldersSectionCompletePage}
-import pages.manual.cpso.IsCpsoSectionCompletePage
+import pages.manual.cpso.{ControllingOrSubstantialOwnersPage, IsCpsoSectionCompletePage}
 import pages.manual.filercategory.{WhatTypeOfFilerIsSponsorPage, WhatTypeOfFilerPage}
 import pages.manual.reportingFI.HaveYouFinishedCheckingFIDetailsPage
 import pages.manual.sponsor.*
@@ -149,7 +149,11 @@ class SendAReportService @Inject() (
         }
     }
 
-    if (!hasEligibleAccountHolders && cpsoService.existingCpsos(userAnswers, reportId).isEmpty) {
+    val hasExistingCpsos = userAnswers
+      .get(ControllingOrSubstantialOwnersPage()(reportId))
+      .exists(_.cpsos.nonEmpty)
+
+    if (!hasEligibleAccountHolders && !hasExistingCpsos) {
       if (accountHolderStatus(userAnswers, reportId) == Completed) NotRequired
       else CannotStartYet
     } else {

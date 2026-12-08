@@ -54,7 +54,10 @@ class CpsoService {
       .getOrElse(false)
 
   def areAllCpsosComplete(userAnswers: UserAnswers, reportId: ReportId): Boolean = {
-    val cpsos = existingCpsos(userAnswers, reportId).map(_._2)
+    val cpsos = userAnswers
+      .get(ControllingOrSubstantialOwnersPage()(reportId))
+      .map(_.cpsos.values.toSeq)
+      .getOrElse(Seq.empty)
 
     val linkedAccountHolderIds = cpsos
       .flatMap(_.accountHolders.getOrElse(Seq.empty))
