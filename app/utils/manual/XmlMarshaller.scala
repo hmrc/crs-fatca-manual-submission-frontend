@@ -151,8 +151,6 @@ object XmlMarshaller {
   def toOrganisationPartyType(organisation: OrgPartyType, docSpec: Option[DocSpec] = None): Elem = {
     val reportId = organisation.reportId
 
-    // TODO docSpec logic: DocSpec comes after the party content
-
     val addressFix = organisation.address match {
       case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
       case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)

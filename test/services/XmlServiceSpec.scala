@@ -199,8 +199,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         }
         val parsed = XML.loadString(xml.toString)
 
-        println(parsed)
-
         parsed.prefix mustBe "crs"
         parsed.attributes.asAttrMap("version") mustBe "3.0"
         parsed.label mustBe "CRS_OECD"
@@ -259,9 +257,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Left(error)  => fail(s"XML creation failed: $error")
         }
         val parsed = XML.loadString(xml.toString)
-
-        println(parsed)
-
         parsed.prefix mustBe "crs"
         parsed.attributes.asAttrMap("version") mustBe "3.0"
         parsed.label mustBe "CRS_OECD"
@@ -282,6 +277,9 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (crsBodyRoot \ "ReportingFI").headOption.isDefined mustBe true
         (crsBodyRoot \ "ReportingGroup").headOption.isDefined mustBe true
 
+        (crsBodyRoot \ "ReportingFI" \ "DocSpec" \ "DocTypeIndic").text mustBe "OECD1"
+        (crsBodyRoot \ "ReportingGroup" \ "AccountReport" \ "DocSpec" \ "DocTypeIndic").text mustBe "OECD1"
+
         (parsed \ "CrsBody").headOption match {
           case Some(elem: Elem) =>
             childLabels(elem) mustBe Seq(
@@ -294,7 +292,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Some(elem: Elem) =>
             childLabels(elem) mustBe Seq(
               "ResCountryCode",
-              "IN", // todo needs to be TIN as it is a CRS individual
+              "IN",
               "Name",
               "Address",
               "DocSpec"
@@ -305,7 +303,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Some(elem: Elem) =>
             childLabels(elem) mustBe Seq(
               "ResCountryCode",
-              "IN", // todo needs to be TIN as it is a CRS individual
+              "IN",
               "Name",
               "Address",
               "DocSpec"
@@ -316,7 +314,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Some(elem: Elem) =>
             childLabels(elem) mustBe Seq(
               "DocSpec",
-              "AccountNumber", // todo needs to be TIN as it is a CRS individual
+              "AccountNumber",
               "AccountHolder",
               "ControllingPerson",
               "AccountBalance",
@@ -351,8 +349,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Left(error)  => fail(s"XML creation failed: $error")
         }
         val parsed = XML.loadString(xml.toString)
-
-        println(parsed)
 
         parsed.prefix mustBe "crs"
         parsed.attributes.asAttrMap("version") mustBe "3.0"
@@ -457,8 +453,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         }
         val parsed = XML.loadString(xml.toString)
 
-        println(parsed)
-
         parsed.prefix mustBe "ftc"
         parsed.attributes.asAttrMap("version") mustBe "2.0"
         parsed.label mustBe "FATCA_OECD"
@@ -480,6 +474,10 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (fatcaBodyRoot \ "ReportingGroup").headOption.isDefined mustBe true
         (fatcaBodyRoot \ "ReportingGroup" \ "Sponsor").headOption.isDefined mustBe true
         (fatcaBodyRoot \ "ReportingGroup" \ "NilReport").headOption.isDefined mustBe true
+
+        (fatcaBodyRoot \ "ReportingFI" \ "DocSpec" \ "DocTypeIndic").text mustBe "FATCA1"
+        (fatcaBodyRoot \ "ReportingGroup" \ "Sponsor" \ "DocSpec" \ "DocTypeIndic").text mustBe "FATCA1"
+        (fatcaBodyRoot \ "ReportingGroup" \ "NilReport" \ "DocSpec" \ "DocTypeIndic").text mustBe "FATCA1"
 
         val result = XMLValidator.validate(parsed, fatcaXsdPath)
 
@@ -504,8 +502,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         }
         val parsed = XML.loadString(xml.toString)
 
-        println(parsed)
-
         parsed.prefix mustBe "ftc"
         parsed.attributes.asAttrMap("version") mustBe "2.0"
         parsed.label mustBe "FATCA_OECD"
@@ -527,6 +523,9 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (fatcaBodyRoot \ "ReportingGroup").headOption.isDefined mustBe true
         (fatcaBodyRoot \ "ReportingGroup" \ "Sponsor").headOption.isDefined mustBe false
         (fatcaBodyRoot \ "ReportingGroup" \ "NilReport").headOption.isDefined mustBe true
+
+        (fatcaBodyRoot \ "ReportingFI" \ "DocSpec" \ "DocTypeIndic").text mustBe "FATCA1"
+        (fatcaBodyRoot \ "ReportingGroup" \ "NilReport" \ "DocSpec" \ "DocTypeIndic").text mustBe "FATCA1"
 
         val result = XMLValidator.validate(parsed, fatcaXsdPath)
 
@@ -609,7 +608,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Left(error)  => fail(s"XML creation failed: $error")
         }
         val parsed = XML.loadString(xml.toString)
-        println(parsed)
 
         parsed.prefix mustBe "ftc"
         parsed.attributes.asAttrMap("version") mustBe "2.0"
