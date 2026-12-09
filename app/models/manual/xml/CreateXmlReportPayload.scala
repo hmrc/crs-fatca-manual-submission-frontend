@@ -29,7 +29,7 @@ case class CreateXmlReportPayload(messageRefId: String,
                                   reportFi: Option[ReportingFI | ReportingFIWithFiler] = None,
                                   sponsor: Option[OrgPartyType.Sponsor] = None,
                                   messageTypeIndic: Option[String] = None,
-                                  DocTypeIndic: Option[String] = None
+                                  docTypeIndic: Option[String] = None
 ) {}
 
 enum XmlRegime:

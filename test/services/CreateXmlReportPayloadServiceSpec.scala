@@ -133,8 +133,8 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         result.accountReports mustBe transformedReports
         result.reportFi mustBe Some(reportingFi())
         result.sponsor mustBe None
-        result.messageTypeIndic mustBe Some("CRS703")
-        result.DocTypeIndic mustBe Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+        result.messageTypeIndic mustBe Some("CRS701")
+        result.docTypeIndic mustBe Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
       }
 
       "must fail when the reporting FI cannot be found" in {
@@ -168,7 +168,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         result.reportFi mustBe Some(reportingFi(fatcaReportId))
         result.sponsor mustBe Some(sponsor())
         result.accountReports mustBe empty
-        result.DocTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+        result.docTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
       }
 
       "must build a nil report payload without a sponsor" in {
@@ -214,7 +214,7 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         result.accountReports mustBe transformedReports
         result.reportFi mustBe Some(reportingFi(fatcaReportId))
         result.sponsor mustBe Some(sponsor())
-        result.DocTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+        result.docTypeIndic mustBe Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
       }
 
       "must build a new information payload without a sponsor" in {

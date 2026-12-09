@@ -16,25 +16,15 @@
 
 package utils
 
-import base.SpecBase
+import base.{SpecBase, XmlHelpers}
 import utils.manual.MessageSpecXml
 
 import java.time.Instant
 import scala.xml.Elem
 
-class MessageSpecXmlSpec extends SpecBase {
+class MessageSpecXmlSpec extends SpecBase with XmlHelpers {
 
   private val timeStamp = Instant.parse("2025-05-15T09:35:12Z")
-
-  private def childLabels(element: Elem): Seq[String] =
-    element.child.collect {
-      case child: Elem => child.label
-    }.toSeq
-
-  private def childPrefixes(element: Elem): Seq[String] =
-    element.child.collect {
-      case child: Elem => child.prefix
-    }
 
   private def textOf(element: Elem, label: String): String =
     (element \ label).text
@@ -42,7 +32,7 @@ class MessageSpecXmlSpec extends SpecBase {
   "MessageSpecXml.crsMessageSpec" - {
 
     "must build a crs MessageSpec with the children in schema order" in {
-      val result = MessageSpecXml.crsMessageSpec("8P7L5M.12345.LE.456", "GB2025CRS-1", "CRS701", "2024-12-31", timeStamp)
+      val result = MessageSpecXml.crsMessageSpec("8P7L5M.12345.LE.456", "GB2025CRS-1", Some("CRS701"), "2024-12-31", timeStamp)
 
       result.prefix mustBe "crs"
       result.label mustBe "MessageSpec"
@@ -60,7 +50,7 @@ class MessageSpecXmlSpec extends SpecBase {
     }
 
     "must build the child values without any surrounding whitespace" in {
-      val result = MessageSpecXml.crsMessageSpec("8P7L5M.12345.LE.456", "GB2025CRS-1", "CRS701", "2024-12-31", timeStamp)
+      val result = MessageSpecXml.crsMessageSpec("8P7L5M.12345.LE.456", "GB2025CRS-1", Some("CRS701"), "2024-12-31", timeStamp)
 
       textOf(result, "SendingCompanyIN") mustBe "8P7L5M.12345.LE.456"
       textOf(result, "TransmittingCountry") mustBe "GB"

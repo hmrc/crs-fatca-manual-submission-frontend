@@ -49,13 +49,14 @@ object XmlMarshaller {
         .replaceAll("['’`]", "&apos;")
       Unparsed(escaped)
 
-  private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId): NodeSeq =
+  private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId, isIndividual: Boolean = false): NodeSeq =
     <sfa:ResCountryCode>{residency.country.code}</sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
       residency.taxIdentifierNumber
         .map(
           taxId =>
+            val tinLabel = if (isIndividual && repId.regime == CRS) "TIN" else repId.tinLabel
             <sfa:TIN issuedBy={residency.country.code}>{taxId.escapeSpecialCharacters}</sfa:TIN>
-              .copy(prefix = repId.getChildPrefix(true), label = repId.tinLabel)
+              .copy(prefix = repId.getChildPrefix(true), label = tinLabel)
         )
         .getOrElse(NodeSeq.Empty)
     }
@@ -268,10 +269,10 @@ object XmlMarshaller {
       case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
       case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
-
+    val isIndividual    = true
     val individualName  = createNameType(individual.firstName, individual.lastName, reportId)
     val birthInfo       = createBirthInfo(reportId, individual.birthDate, individual.country, individual.city, individual.region)
-    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, reportId)))
+    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, reportId, isIndividual)))
     val personContent   = taxIds ++ individualName ++ addressFix ++ birthInfo
 
     val beforeIndividual: NodeSeq = individual match {
@@ -398,10 +399,7 @@ object XmlMarshaller {
     val children = docSpecToXml(docSpec, reportId) ++
       Seq(child("NoAccountToReport", "yes"))
 
-    wrapElement(
-      "ReportingGroup",
-      reportId
-    )(Elem(prefix = prefix, "NilReport", attributes = Null, scope = TopScope, minimizeEmpty = false, children*))
+    Elem(prefix = prefix, "NilReport", attributes = Null, scope = TopScope, minimizeEmpty = false, children*)
   }
 
 }

@@ -29,7 +29,7 @@ object MessageSpecXml {
   def crsMessageSpec(
     sendingCompanyIN: String,
     messageRefId: String,
-    messageTypeIndic: String,
+    messageTypeIndic: Option[String],
     reportingPeriod: String,
     timeStamp: Instant = Instant.now()
   ): Elem =
@@ -41,7 +41,7 @@ object MessageSpecXml {
       receivingCountry = "GB",
       messageType = "CRS",
       messageRefId = messageRefId,
-      messageTypeIndic = Some(messageTypeIndic),
+      messageTypeIndic = messageTypeIndic,
       reportingPeriod = reportingPeriod,
       timeStamp = timeStamp
     )

@@ -136,7 +136,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       "create a TIN with sfa prefix for FATCA" in {
         val taxIdToXml = PrivateMethod[NodeSeq](Symbol("taxIdToXml"))
         val reportId   = ReportId(FATCA, 2020, None, "fi12")
-        val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId)
+        val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
         println(s"result looks like ${result.toString}")
         result.size mustEqual 2
         result.head.prefix mustEqual "sfa"
@@ -149,7 +149,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val taxIdToXml = PrivateMethod[NodeSeq](Symbol("taxIdToXml"))
         val residency  = TaxResidentInformation(Country("USA", "United Kingdom"), taxIdentifierNumber = Some("1111"))
         val reportId   = ReportId(CRS, 2020, None, "fi12")
-        val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId)
+        val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
         result.size mustEqual 2
         result.head.prefix mustEqual "crs"
         result.last.label mustEqual "IN"
@@ -173,7 +173,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
           case (escapeChar, expected) =>
             val residency = TaxResidentInformation(Country("USA", "United Kingdom"), taxIdentifierNumber = Some(escapeChar))
             val reportId  = ReportId(CRS, 2020, None, "fi12")
-            val result    = XmlMarshaller invokePrivate taxIdToXml(residency, reportId)
+            val result    = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
             result.last.text.trim mustEqual expected
         }
       }
@@ -1110,7 +1110,10 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
     val docRefId = "GB-2025-FI-0001"
 
     "must marshal a Fatca NilReport" in {
-      val result = XmlMarshaller.buildFatcaNilReportXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), reportId.copy(regime = FATCA))
+      val fatcaReportId = reportId.copy(regime = FATCA)
+      val result = wrapElement("ReportingGroup", fatcaReportId)(
+        XmlMarshaller.buildFatcaNilReportXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, docRefId), fatcaReportId)
+      )
 
       result.prefix mustEqual "ftc"
       result.label mustEqual "ReportingGroup"

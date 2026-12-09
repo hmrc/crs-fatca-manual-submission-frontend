@@ -36,8 +36,6 @@ import pages.manual.reportdetails.TypeOfReportPage
 import pages.manual.sponsor.HaveSponsorPage
 import utils.manual.MissingField
 
-import scala.concurrent.Future
-
 class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                                                reportingFiService: ReportingFiService,
                                                accountReportTransformerService: AccountReportTransformerService
@@ -72,8 +70,8 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                         accountReports = reports,
                         reportFi = Some(reportingFi),
                         sponsor = None,
-                        messageTypeIndic = Some("CRS703"),
-                        DocTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+                        messageTypeIndic = Some("CRS701"),
+                        docTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
                       )
                     )
                   case None =>
@@ -104,7 +102,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                           accountReports = reports,
                           reportFi = Some(reportingFi),
                           sponsor = sponsor,
-                          DocTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+                          docTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
                         )
                       )
                     }
@@ -130,7 +128,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                       reportId,
                       reportFi = Some(reportingFi),
                       sponsor = sponsor,
-                      DocTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+                      docTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
                     )
                   )
                 }

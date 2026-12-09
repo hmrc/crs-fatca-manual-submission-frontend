@@ -29,6 +29,14 @@ final case class AccountReportsMissingInformation(errorMessage: String) extends 
   val message = errorMessage
 }
 
+final case class AccountReportsEmpty() extends XmlReportPayloadError {
+  val message = "There are no account reports"
+}
+
+final case class UnexpectedRegimeAndReportType() extends XmlReportPayloadError {
+  val message = "Wrong regime and reportType"
+}
+
 final case class MissingReportType() extends XmlReportPayloadError {
   val message = s"Expected report type missing"
 }
