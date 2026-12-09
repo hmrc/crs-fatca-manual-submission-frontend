@@ -22,8 +22,8 @@ import models.SubmissionsConstants.CRFA
 import models.requests.LookupAddressByPostcode
 import models.response.AddressLookup
 import play.api.Logging
-import play.api.http.Status.*
-import play.api.libs.json.{Json, Reads}
+import play.api.http.Status.OK
+import play.api.libs.json.{JsArray, Json}
 import play.api.libs.ws.writeableOf_JsValue
 import uk.gov.hmrc.http.*
 import uk.gov.hmrc.http.HttpReads.Implicits.readRaw
@@ -34,37 +34,33 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class AddressLookupConnector @Inject() (http: HttpClientV2, config: FrontendAppConfig) extends Logging {
 
-  def findByPostCode(postCode: String)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Seq[AddressLookup]] = {
-
-    val addressLookupUrl = url"${config.addressLookUpUrl}/lookup"
-
-    implicit val reads: Reads[Seq[AddressLookup]] = AddressLookup.addressesLookupReads
-
-    val lookupAddressByPostcode = LookupAddressByPostcode(postCode, None)
-
+  def lookup[A](postCode: String)(read: Iterator[AddressLookup] => A)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[A] =
     http
-      .post(addressLookupUrl)
+      .post(url"${config.addressLookUpUrl}/lookup")
       .setHeader("X-Hmrc-Origin" -> CRFA.toString)
-      .withBody(Json.toJson(lookupAddressByPostcode))
+      .withBody(Json.toJson(LookupAddressByPostcode(postCode, None)))
       .execute[HttpResponse]
       .flatMap {
-        case response if response.status == OK =>
-          Future.successful(
-            response.json
-              .as[Seq[AddressLookup]]
-              .filterNot(
-                address => address.addressLine1.isEmpty && address.addressLine2.isEmpty
-              )
-              .sorted
-          )
-        case response =>
-          logger.error(s"Address Lookup failed with status ${response.status} Response body: ${response.body}")
-          Future.failed(AddressLookup_Error)
-      } recoverWith {
-      case e: Exception =>
-        logger.error("Exception in Address Lookup", e)
-        Future.failed(Other_Error)
-    }
-  }
-
+        response =>
+          response.status match {
+            case OK =>
+              val addresses = response.json
+                .as[JsArray]
+                .value
+                .iterator
+                .map(_.as[AddressLookup])
+                .filter(
+                  address => address.addressLine1.nonEmpty || address.addressLine2.nonEmpty
+                )
+              Future.successful(read(addresses))
+            case status =>
+              logger.error(s"Address lookup failed with status $status")
+              Future.failed(AddressLookup_Error)
+          }
+      }
+      .recoverWith {
+        case _: Exception =>
+          logger.error("Unable to read address lookup response")
+          Future.failed(Other_Error)
+      }
 }

@@ -16,6 +16,7 @@
 
 package connectors
 
+
 import com.github.tomakehurst.wiremock.http.Fault
 import models.ServiceErrors.{AddressLookup_Error, Other_Error}
 import models.response.{AddressLookup, Country}
@@ -70,11 +71,27 @@ class AddressLookupConnectorISpec extends ISpecBase {
 
   "AddressLookupConnector" - {
 
-    "findByPostCode" - {
+    "lookup" - {
+      "must pass every usable address from a large postcode to the reader" in {
+        val record = play.api.libs.json.Json.parse(addressJson).as[Seq[play.api.libs.json.JsObject]].head
+        val baseAddress = (record \ "address").as[play.api.libs.json.JsObject]
+        val records = (1 to 3000).map { id =>
+          record ++ play.api.libs.json.Json.obj(
+            "uprn" -> id,
+            "address" -> (baseAddress ++ play.api.libs.json.Json.obj("lines" -> Seq(s"$id High Street")))
+          )
+        }
+        stubPostResponse(findByPostCode, OK, play.api.libs.json.Json.stringify(play.api.libs.json.JsArray(records)))
+
+        val options = connector.lookup(postcode)(_.toVector).futureValue
+        options.size mustBe records.size
+        options.last.uprn mustBe 3000L
+      }
+
       "should return the Response when address lookup service returns empty response" in {
         stubPostResponse(findByPostCode, OK, "[]")
 
-        val result = connector.findByPostCode(postcode)
+        val result = connector.lookup(postcode)(_.toVector.sorted)
         result.futureValue mustBe Nil
       }
 
@@ -85,7 +102,7 @@ class AddressLookupConnectorISpec extends ISpecBase {
           AddressLookup(200000706253L,Some("1 Address line 1 Road"), None, Some("Address line 2 Road"), None, "Town", Some("County"), postcode, Some(Country.GB))
         )
 
-        val result = connector.findByPostCode(postcode)
+        val result = connector.lookup(postcode)(_.toVector.sorted)
         result.futureValue mustBe addressLookupResult
       }
 
@@ -93,8 +110,8 @@ class AddressLookupConnectorISpec extends ISpecBase {
         stubPostResponse(findByPostCode, BAD_REQUEST, "Some error")
 
         val ex = recoverToExceptionIf[AddressLookup_Error.type] {
-            connector.findByPostCode(postcode)
-          }.futureValue
+          connector.lookup(postcode)(_.toVector.sorted)
+        }.futureValue
 
         ex mustBe AddressLookup_Error
       }
@@ -103,8 +120,8 @@ class AddressLookupConnectorISpec extends ISpecBase {
         stubPostResponse(findByPostCode, NOT_FOUND, "Some error")
 
         val ex = recoverToExceptionIf[AddressLookup_Error.type] {
-            connector.findByPostCode(postcode)
-          }.futureValue
+          connector.lookup(postcode)(_.toVector.sorted)
+        }.futureValue
 
         ex mustBe AddressLookup_Error
       }
@@ -113,8 +130,8 @@ class AddressLookupConnectorISpec extends ISpecBase {
         stubPostResponse(findByPostCode, METHOD_NOT_ALLOWED, "Some error")
 
         val ex = recoverToExceptionIf[AddressLookup_Error.type] {
-            connector.findByPostCode(postcode)
-          }.futureValue
+          connector.lookup(postcode)(_.toVector.sorted)
+        }.futureValue
 
         ex mustBe AddressLookup_Error
       }
@@ -124,7 +141,7 @@ class AddressLookupConnectorISpec extends ISpecBase {
 
         val ex =
           recoverToExceptionIf[AddressLookup_Error.type] {
-            connector.findByPostCode(postcode)
+            connector.lookup(postcode)(_.toVector.sorted)
           }.futureValue
 
         ex mustBe AddressLookup_Error
@@ -135,8 +152,8 @@ class AddressLookupConnectorISpec extends ISpecBase {
         stubPostFault(findByPostCode, Fault.EMPTY_RESPONSE)
 
         val ex = recoverToExceptionIf[Other_Error.type] {
-            connector.findByPostCode(postcode)
-          }.futureValue
+          connector.lookup(postcode)(_.toVector.sorted)
+        }.futureValue
 
         ex mustBe Other_Error
 
@@ -960,7 +977,7 @@ class AddressLookupConnectorISpec extends ISpecBase {
           AddressLookup(200000706277L,Some("153 Back High Street"), None, Some("Gosforth"), None, "Newcastle upon Tyne", Some("County"), postcode, Some(Country.GB))
         )
 
-        val result = connector.findByPostCode(postcode)
+        val result = connector.lookup(postcode)(_.toVector.sorted)
 
         result.futureValue mustBe addressLookupResult
       }
@@ -1230,7 +1247,7 @@ class AddressLookupConnectorISpec extends ISpecBase {
           AddressLookup(200000706253L,Some("Apartment 400"), Some("11 Waterloo Street"), Some("Some District"), None, "Town", Some("County"), postcode, Some(Country.GB))
         )
 
-        val result = connector.findByPostCode(postcode)
+        val result = connector.lookup(postcode)(_.toVector.sorted)
 
         result.futureValue mustBe addressLookupResult
       }

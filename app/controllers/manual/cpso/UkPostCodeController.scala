@@ -16,7 +16,6 @@
 
 package controllers.manual.cpso
 
-import connectors.{AddressLookupConnector, DatabaseConnector}
 import controllers.actions.*
 import forms.manual.cpso.UkPostCodeFormProvider
 import models.{Mode, ReportId}
@@ -25,6 +24,7 @@ import pages.manual.cpso.{AddressLookupPage, UkPostCodePage}
 import play.api.data.FormError
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import services.AddressPickerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.cpso.UkPostCodeView
 
@@ -33,13 +33,12 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class UkPostCodeController @Inject() (
   override val messagesApi: MessagesApi,
-  repository: DatabaseConnector,
+  addressPickerService: AddressPickerService,
   navigator: ManualSubmissionNavigator,
   actions: Actions,
   formProvider: UkPostCodeFormProvider,
   val controllerComponents: MessagesControllerComponents,
-  view: UkPostCodeView,
-  addressLookupConnector: AddressLookupConnector
+  view: UkPostCodeView
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport {
@@ -68,18 +67,12 @@ class UkPostCodeController @Inject() (
       formReturned.fold(
         formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, regime, request.cpsoName))),
         postcode =>
-          addressLookupConnector.findByPostCode(postcode.toUpperCase).flatMap {
-            case Nil =>
+          val page = UkPostCodePage(request.cpsoId, reportId)
+          addressPickerService.savePostcode(request.userAnswers, page, AddressLookupPage(request.cpsoId, reportId), postcode).map {
+            case Some(answers) => Redirect(navigator.nextPage(page, mode, answers))
+            case None =>
               val formError = formReturned.withError(FormError("value", List("uKPostcode.error.notfound")))
-              Future.successful(BadRequest(view(formError, mode, regime, request.cpsoName)))
-            case address =>
-              for {
-                updatedAnswers <- Future.fromTry(request.userAnswers.setWithReportId(UkPostCodePage(request.cpsoId, reportId), postcode))
-                uaWithAddressLookup <- Future
-                  .fromTry(updatedAnswers.setWithReportId(AddressLookupPage(request.cpsoId, reportId), address))
-
-                _ <- repository.set(uaWithAddressLookup)
-              } yield Redirect(navigator.nextPage(UkPostCodePage(request.cpsoId, reportId), mode, uaWithAddressLookup))
+              BadRequest(view(formError, mode, regime, request.cpsoName))
           }
       )
   }
