@@ -42,11 +42,12 @@ import models.manual.xml.{AccountReportsEmpty, CreateXmlReportPayload, MissingRe
 import models.response.{AddressDetails, Country, FIDetail}
 import utils.XMLValidator
 
-import java.time.LocalDate
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import scala.xml.{Elem, XML}
 
 class XmlServiceSpec extends SpecBase with XmlHelpers {
-  val xmlService   = new XmlService
+  val fixedInstant = Instant.parse("2025-05-15T09:35:12Z")
+  val xmlService   = new XmlService(Clock.fixed(fixedInstant, ZoneOffset.UTC))
   val messageRefId = "some-message-ref-id"
 
   private val residency: TaxResidentInformation = TaxResidentInformation(Country("GB", "United Kingdom"), taxIdentifierNumber = Some("12345"))
@@ -212,7 +213,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "MessageTypeIndic").text mustBe "CRS703"
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "MessageSpec").headOption match {
           case Some(elem: Elem) =>
@@ -269,7 +270,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "MessageTypeIndic").text mustBe "CRS701"
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "CrsBody").headOption.isDefined mustBe true
         val crsBodyRoot = parsed \ "CrsBody"
@@ -362,7 +363,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "MessageTypeIndic").text mustBe "CRS701"
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "CrsBody").headOption.isDefined mustBe true
         val crsBodyRoot = parsed \ "CrsBody"
@@ -465,7 +466,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageType").text mustBe "FATCA"
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "FATCA").headOption.isDefined mustBe true
         val fatcaBodyRoot = parsed \ "FATCA"
@@ -514,7 +515,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageType").text mustBe "FATCA"
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "FATCA").headOption.isDefined mustBe true
         val fatcaBodyRoot = parsed \ "FATCA"
@@ -568,7 +569,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageType").text mustBe "FATCA"
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "FATCA").headOption.isDefined mustBe true
         val fatcaBodyRoot = parsed \ "FATCA"
@@ -621,7 +622,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         (parsed \ "MessageSpec" \ "MessageType").text mustBe "FATCA"
         (parsed \ "MessageSpec" \ "MessageRefId").text mustBe messageRefId
         (parsed \ "MessageSpec" \ "ReportingPeriod").text mustBe "2025-12-31"
-        (parsed \ "MessageSpec" \ "Timestamp").text.matches("""^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$""") mustBe true
+        (parsed \ "MessageSpec" \ "Timestamp").text mustBe "2025-05-15T09:35:12Z"
 
         (parsed \ "FATCA").headOption.isDefined mustBe true
         val fatcaBodyRoot = parsed \ "FATCA"

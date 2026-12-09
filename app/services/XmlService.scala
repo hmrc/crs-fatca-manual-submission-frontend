@@ -23,11 +23,11 @@ import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation as XMLNewInformation, NilReport as XmlNilReport}
 import utils.manual.{AeoiXmlWrapper, MessageSpecXml, XmlMarshaller}
 
-import java.time.Instant
+import java.time.{Clock, Instant}
 import java.util.UUID
 import scala.xml.*
 
-class XmlService @Inject() {
+class XmlService @Inject() (clock: Clock) {
   val xmlWrapper = new AeoiXmlWrapper()
 
   def createXml(payload: CreateXmlReportPayload, reportId: ReportId): Either[XmlReportPayloadError, Elem] = {
@@ -42,7 +42,7 @@ class XmlService @Inject() {
           messageRefId = payload.messageRefId,
           messageTypeIndic = nilReportCode,
           reportingPeriod = reportingPeriodOf(reportId),
-          timeStamp = Instant.now()
+          timeStamp = Instant.now(clock)
         )
 
         Right(xmlWrapper.wrap(xmlRegime)(messageSpec))
@@ -60,7 +60,7 @@ class XmlService @Inject() {
                 messageRefId = payload.messageRefId,
                 messageTypeIndic = newInformation,
                 reportingPeriod = reportingPeriodOf(reportId),
-                timeStamp = Instant.now()
+                timeStamp = Instant.now(clock)
               )
 
               val docRefId     = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
@@ -91,7 +91,7 @@ class XmlService @Inject() {
               sendingCompanyIN = reportId.fiId,
               messageRefId = payload.messageRefId,
               reportingPeriod = reportingPeriodOf(reportId),
-              timeStamp = Instant.now()
+              timeStamp = Instant.now(clock)
             )
 
             val reportingFiDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
@@ -131,7 +131,7 @@ class XmlService @Inject() {
                 sendingCompanyIN = reportId.fiId,
                 messageRefId = payload.messageRefId,
                 reportingPeriod = reportingPeriodOf(reportId),
-                timeStamp = Instant.now()
+                timeStamp = Instant.now(clock)
               )
 
               val reprtingFiDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"

@@ -16,9 +16,8 @@
 
 package models.manual.xml
 
-sealed trait XmlReportPayloadError extends Throwable {
+sealed trait XmlReportPayloadError {
   def message: String
-  override def getMessage: String = message
 }
 
 final case class MissingReportingFI() extends XmlReportPayloadError {
