@@ -16,88 +16,62 @@
 
 package controllers.manual.sponsor
 
-import connectors.DatabaseConnector
 import controllers.actions.*
 import forms.manual.sponsor.WhatIsAddressForSponsorFormProvider
-import models.response.AddressLookup
 import models.{Mode, ReportId}
 import navigation.ManualSubmissionNavigator
-import pages.manual.sponsor.{AddressLookupPage, WhatIsAddressForSponsorPage}
+import pages.manual.sponsor.{AddressLookupPage, UKPostcodePage, WhatIsAddressForSponsorPage}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import uk.gov.hmrc.govukfrontend.views.Aliases.Text
-import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.RadioItem
+import services.AddressPickerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.sponsor.WhatIsAddressForSponsorView
 
 import javax.inject.Inject
-import scala.concurrent.{ExecutionContext, Future}
 
 class WhatIsAddressForSponsorController @Inject() (
   override val messagesApi: MessagesApi,
-  sessionRepository: DatabaseConnector,
+  picker: AddressPickerService,
   navigator: ManualSubmissionNavigator,
   actions: Actions,
   formProvider: WhatIsAddressForSponsorFormProvider,
   val controllerComponents: MessagesControllerComponents,
   view: WhatIsAddressForSponsorView
-)(implicit ec: ExecutionContext)
-    extends FrontendBaseController
+) extends FrontendBaseController
     with I18nSupport {
 
-  val form = formProvider()
+  def onPageLoad(mode: Mode): Action[AnyContent] =
+    actions.withReportIdRequiredAndSponsorNameRequired().async {
+      implicit request =>
+        implicit val reportId: ReportId = request.reportId
+        val selected                    = WhatIsAddressForSponsorPage()
 
-  def onPageLoad(mode: Mode): Action[AnyContent] = actions.withReportIdRequiredAndSponsorNameRequired() {
-    implicit request =>
-      implicit val reportId: ReportId = request.reportId
-
-      (for {
-        addresses <- request.userAnswers.get(AddressLookupPage())
-      } yield {
-        val preparedForm = request.userAnswers.get(WhatIsAddressForSponsorPage()) match {
-          case None => form
-          case Some(savedAddress) =>
-            addresses.find(_.toAddress.contains(savedAddress)) match {
-              case Some(matched) => form.fill(matched.format)
-              case None          => form
-            }
-        }
-
-        val options: Seq[RadioItem] = addresses.map(
-          address => RadioItem(content = Text(s"${address.formatRadios}"), value = Some(s"${address.format}"))
+        picker.show(
+          request.userAnswers,
+          UKPostcodePage(),
+          AddressLookupPage(),
+          selected,
+          formProvider()
+        )(
+          (boundForm, options) => view(boundForm, mode, request.sponsorName, options)
         )
+    }
 
-        Ok(view(preparedForm, mode, request.sponsorName, options))
-      }).getOrElse(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
-  }
+  def onSubmit(mode: Mode): Action[AnyContent] =
+    actions.withReportIdRequiredAndSponsorNameRequired().async {
+      implicit request =>
+        implicit val reportId: ReportId = request.reportId
+        val selected                    = WhatIsAddressForSponsorPage()
 
-  def onSubmit(mode: Mode): Action[AnyContent] = actions.withReportIdRequiredAndSponsorNameRequired().async {
-    implicit request =>
-      implicit val reportId: ReportId = request.reportId
-
-      (for {
-        addresses <- request.userAnswers.get(AddressLookupPage())
-      } yield {
-        val options: Seq[RadioItem] = addresses.map(
-          address => RadioItem(content = Text(s"${address.formatRadios}"), value = Some(s"${address.format}"))
+        picker.submit(
+          request.userAnswers,
+          UKPostcodePage(),
+          AddressLookupPage(),
+          selected,
+          formProvider().bindFromRequest()
+        )(
+          (boundForm, options) => view(boundForm, mode, request.sponsorName, options),
+          answers => navigator.nextPage(selected, mode, answers)
         )
-
-        form
-          .bindFromRequest()
-          .fold(
-            formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, request.sponsorName, options))),
-            selectedValue =>
-              addresses.find(_.format == selectedValue).flatMap(_.toAddress) match {
-                case None =>
-                  Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
-                case Some(address) =>
-                  for {
-                    updatedAnswers <-
-                      Future.fromTry(request.userAnswers.setWithReportId(WhatIsAddressForSponsorPage(), address))
-                    _ <- sessionRepository.set(updatedAnswers)
-                  } yield Redirect(navigator.nextPage(WhatIsAddressForSponsorPage(), mode, updatedAnswers))
-              }
-          )
-      }).getOrElse(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url)))
-  }
+    }
 }

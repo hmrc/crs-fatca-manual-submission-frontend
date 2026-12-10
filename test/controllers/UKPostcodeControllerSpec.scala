@@ -21,13 +21,14 @@ import connectors.{AddressLookupConnector, DatabaseConnector}
 import forms.manual.sponsor.UKPostcodeFormProvider
 import models.SubmissionsConstants.CRS
 import models.response.{AddressLookup, Country}
-import models.{NormalMode, ReportId}
+import models.{NormalMode, ReportId, UserAnswers}
 import navigation.{FakeManualSubmissionNavigator, ManualSubmissionNavigator}
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
+import org.mockito.ArgumentCaptor
+import org.mockito.Mockito.{verify, when}
 import org.scalatestplus.mockito.MockitoSugar
 import pages.ReportIdPage
-import pages.manual.sponsor.{SponsorNamePage, UKPostcodePage}
+import pages.manual.sponsor.{AddressLookupPage, SponsorNamePage, UKPostcodePage}
 import play.api.data.FormError
 import play.api.inject.bind
 import play.api.mvc.Call
@@ -38,6 +39,15 @@ import views.html.manual.sponsor.UKPostcodeView
 import scala.concurrent.Future
 
 class UKPostcodeControllerSpec extends SpecBase with MockitoSugar {
+
+  private def stubLookup(connector: AddressLookupConnector, addresses: Seq[AddressLookup]): Unit = {
+    when(connector.lookup[Any](any())(any())(any(), any())).thenAnswer {
+      (invocation: org.mockito.invocation.InvocationOnMock) =>
+        val read = invocation.getArgument[Iterator[AddressLookup] => Any](1)
+        Future.successful(read(addresses.iterator))
+    }
+    ()
+  }
 
   def onwardRoute = Call("GET", "/foo")
 
@@ -96,7 +106,7 @@ class UKPostcodeControllerSpec extends SpecBase with MockitoSugar {
       val mockConnector         = mock[AddressLookupConnector]
 
       when(mockSessionRepository.set(any())(any())) thenReturn Future.successful(())
-      when(mockConnector.findByPostCode(any())(any(), any())) thenReturn Future.successful(Seq())
+      stubLookup(mockConnector, Seq())
 
       val application =
         applicationBuilder(maybeUserAnswers = Some(ua))
@@ -133,7 +143,7 @@ class UKPostcodeControllerSpec extends SpecBase with MockitoSugar {
         AddressLookup(990091234514L, Some("2 Other place"), None, Some("Some District"), None, "Town", Some("County"), "postcode", Some(Country.GB))
 
       when(mockSessionRepository.set(any())(any())) thenReturn Future.successful(())
-      when(mockConnector.findByPostCode(any())(any(), any())) thenReturn Future.successful(Seq(addressLookup))
+      stubLookup(mockConnector, Seq(addressLookup))
 
       val application =
         applicationBuilder(maybeUserAnswers = Some(ua))
@@ -153,6 +163,56 @@ class UKPostcodeControllerSpec extends SpecBase with MockitoSugar {
 
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual onwardRoute.url
+      }
+    }
+
+    "must open the picker and save only the postcode when several addresses match" in {
+      val repository = mock[DatabaseConnector]
+      val connector  = mock[AddressLookupConnector]
+      val first      = AddressLookup(1L, Some("1 High Street"), None, None, None, "Town", None, testPostcode, Some(Country.GB))
+      val second     = first.copy(uprn = 2L, addressLine1 = Some("2 High Street"))
+      val previous   = ua.set(AddressLookupPage(), Seq(first, second)).success.value
+      when(repository.set(any())(any())).thenReturn(Future.successful(()))
+      stubLookup(connector, Seq(first, second))
+
+      val application = applicationBuilder(maybeUserAnswers = Some(previous))
+        .overrides(bind[AddressLookupConnector].toInstance(connector), bind[DatabaseConnector].toInstance(repository))
+        .build()
+
+      running(application) {
+        val request = FakeRequest(POST, uKPostcodeRoute).withFormUrlEncodedBody(fieldName -> testPostcode)
+        val result  = route(application, request).value
+        redirectLocation(result).value mustEqual controllers.manual.sponsor.routes.WhatIsAddressForSponsorController.onPageLoad(NormalMode).url
+        val written = ArgumentCaptor.forClass(classOf[UserAnswers])
+        verify(repository).set(written.capture())(any())
+        written.getValue.get(UKPostcodePage()) mustBe Some(testPostcode)
+        written.getValue.get(AddressLookupPage()) mustBe None
+      }
+    }
+
+    "must render every option for a saved postcode and persist the last selection" in {
+      val first      = AddressLookup(1L, Some("1 High Street"), None, None, None, "Town", None, testPostcode, Some(Country.GB))
+      val last       = first.copy(uprn = 2L)
+      val value      = s"${last.uprn}|${last.format}"
+      val connector  = mock[AddressLookupConnector]
+      val repository = mock[DatabaseConnector]
+      stubLookup(connector, Seq(first, last))
+      when(repository.set(any())(any())).thenReturn(Future.successful(()))
+      val application = applicationBuilder(Some(ua.withPage(UKPostcodePage(), testPostcode)))
+        .overrides(bind[AddressLookupConnector].toInstance(connector), bind[DatabaseConnector].toInstance(repository))
+        .build()
+
+      running(application) {
+        val url  = controllers.manual.sponsor.routes.WhatIsAddressForSponsorController.onPageLoad(NormalMode).url
+        val html = contentAsString(route(application, FakeRequest(GET, url)).value)
+        html must include(s"${first.uprn}|${first.format}")
+        html must include(value)
+        val result = route(application, FakeRequest(POST, url).withFormUrlEncodedBody("value" -> value)).value
+        status(result) mustEqual SEE_OTHER
+        val written = ArgumentCaptor.forClass(classOf[UserAnswers])
+        verify(repository).set(written.capture())(any())
+        written.getValue.get(pages.manual.sponsor.WhatIsAddressForSponsorPage()) mustEqual last.toAddress
+        written.getValue.get(AddressLookupPage()) mustBe None
       }
     }
 
