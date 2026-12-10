@@ -453,7 +453,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
           case Left(error)  => fail(s"XML creation failed: $error")
         }
         val parsed = XML.loadString(xml.toString)
-
         parsed.prefix mustBe "ftc"
         parsed.attributes.asAttrMap("version") mustBe "2.0"
         parsed.label mustBe "FATCA_OECD"
@@ -560,7 +559,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         parsed.prefix mustBe "ftc"
         parsed.attributes.asAttrMap("version") mustBe "2.0"
         parsed.label mustBe "FATCA_OECD"
-
         parsed.namespace mustBe "urn:oecd:ties:fatca:v2"
 
         (parsed \ "MessageSpec" \ "SendingCompanyIN").text mustBe "TestfiID"
@@ -586,7 +584,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         result.isLeft mustBe false
       }
 
-      // organization
       "must create a new information report with reportingFiWithFiler and account reports" in {
         val fatcaReportId = reportId.copy(regime = FATCA)
         val accountReports = Seq(

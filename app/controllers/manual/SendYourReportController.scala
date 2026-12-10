@@ -31,7 +31,6 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import utils.manual.MessageRefIdGenerator
 import views.html.manual.SendYourReportView
 
-import java.util.UUID
 import javax.inject.Inject
 import scala.concurrent.Future
 

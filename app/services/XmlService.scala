@@ -17,10 +17,12 @@
 package services
 
 import jakarta.inject.Inject
+import models.SubmissionsConstants.CRS
 import models.{CRSMessageTypeIndic, DocSpec, DocTypeIndic, ReportId}
 import models.manual.xml.{AccountReportsEmpty, CreateXmlReportPayload, MissingReportingFI, XmlReportPayloadError}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation as XMLNewInformation, NilReport as XmlNilReport}
+import utils.DocRefIdGenerator
 import utils.manual.{AeoiXmlWrapper, MessageSpecXml, XmlMarshaller}
 
 import java.time.{Clock, Instant}
@@ -63,7 +65,7 @@ class XmlService @Inject() (clock: Clock) {
                 timeStamp = Instant.now(clock)
               )
 
-              val docRefId     = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+              val docRefId     = DocRefIdGenerator.crs(payload.messageRefId)
               val reportFiElem = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.CRS_NEW_INFORMATION, docRefId)))
 
               val accountReportsElems = accountReports(payload, reportId, DocTypeIndic.CRS_NEW_INFORMATION)
@@ -94,17 +96,17 @@ class XmlService @Inject() (clock: Clock) {
               timeStamp = Instant.now(clock)
             )
 
-            val reportingFiDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+            val reportingFiDocRefId = DocRefIdGenerator.fatca(reportId, payload.messageRefId)
             val reportFiElem        = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, reportingFiDocRefId)))
 
             val sponsorElem = payload.sponsor match {
               case None => NodeSeq.Empty
               case Some(sponsor) =>
-                val sponsorDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+                val sponsorDocRefId = DocRefIdGenerator.fatca(reportId, payload.messageRefId)
                 XmlMarshaller.toOrganisationPartyType(sponsor, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, sponsorDocRefId)))
             }
 
-            val nilReportDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+            val nilReportDocRefId = DocRefIdGenerator.fatca(reportId, payload.messageRefId)
             val nilReportElem     = XmlMarshaller.buildFatcaNilReportXml(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, nilReportDocRefId), reportId)
 
             val reportingGroup = wrapElement(
@@ -134,13 +136,13 @@ class XmlService @Inject() (clock: Clock) {
                 timeStamp = Instant.now(clock)
               )
 
-              val reprtingFiDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+              val reprtingFiDocRefId = DocRefIdGenerator.fatca(reportId, payload.messageRefId)
               val reportFiElem       = XmlMarshaller.toOrganisationPartyType(reportingFi, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, reprtingFiDocRefId)))
 
               val sponsorElem = payload.sponsor match {
                 case None => NodeSeq.Empty
                 case Some(sponsor) =>
-                  val sponsorDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+                  val sponsorDocRefId = DocRefIdGenerator.fatca(reportId, payload.messageRefId)
                   XmlMarshaller.toOrganisationPartyType(sponsor, Some(DocSpec(DocTypeIndic.FATCA_NEW_INFORMATION, sponsorDocRefId)))
               }
 
@@ -199,7 +201,8 @@ class XmlService @Inject() (clock: Clock) {
       }
       val allCpsoElems = individualControllingPersonElems ++ orgControllingPersonElems
 
-      val accountDocRefId = s"${payload.messageRefId}-${UUID.randomUUID().toString}"
+      val accountDocRefId =
+        if reportId.regime == CRS then DocRefIdGenerator.crs(payload.messageRefId) else DocRefIdGenerator.fatca(reportId, payload.messageRefId)
       XmlMarshaller.toAccountReport(accountReport.account, reportId, Some(DocSpec(docTypeIndic, accountDocRefId)))(
         allAccountHoldersElems ++ allCpsoElems
       )
