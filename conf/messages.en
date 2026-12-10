@@ -7,6 +7,7 @@ site.no = No
 site.yes = Yes
 site.continue = Continue
 site.saveContinue = Save and continue
+site.confirmSend = Confirm and send
 site.start = Start now
 site.startAgain = Start again
 site.signIn = Sign in
@@ -1397,3 +1398,9 @@ sendAReport.send.task = Send the report for {0}
 sendAReport.sendNil.task = Send the nil report for {0}
 
 sendAReport.link.1 = Delete draft
+sendYourReport.title = Send your report
+sendYourReport.heading = Send your report
+sendYourReport.p1 = We’ll now check your report and send you to another page once completed.
+sendYourReport.p2 = The MessageRefId (Report ID) is:
+sendYourReport.p3 = By sending this report, you are confirming that the information is correct and complete to the best of your knowledge.
+sendYourReport.status.p1 = We are checking your file
