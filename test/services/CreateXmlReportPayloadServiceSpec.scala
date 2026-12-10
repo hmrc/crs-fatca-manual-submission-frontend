@@ -25,6 +25,7 @@ import models.manual.account.{AccountNumber, WasAccountOpen, WhatAccountType}
 import models.manual.account.report.AccountReportForMarshaller
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
 import models.manual.xml.{
+  AccountReportsEmpty,
   AccountReportsMissingInformation,
   CreateXmlReportPayload,
   MissingReportType,
@@ -151,6 +152,14 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId) mustBe
           Left(AccountReportsMissingInformation("Missing address"))
       }
+
+      "must fail with there are no account reports if account reports are empty for new information" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(Seq.empty))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi()))
+
+        service.createXmlReportPayload("ref-1", answers(Information), fiDetail, reportId) mustBe
+          Left(AccountReportsEmpty())
+      }
     }
 
     "for a FATCA report" - {
@@ -255,6 +264,16 @@ class CreateXmlReportPayloadServiceSpec extends SpecBase {
         val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
 
         result mustBe Left(AccountReportsMissingInformation("Missing address"))
+      }
+
+      "must fail with no account reports when there are no account reports" in {
+        when(mockAccountReportTransformerService.getTransformedAccountReports(any(), any())).thenReturn(Right(Seq.empty))
+        when(mockReportingFiService.getReportingFi(any(), any(), any())).thenReturn(Some(reportingFi(fatcaReportId)))
+        when(mockSponsorService.getSponsor(any(), any())).thenReturn(Some(sponsor()))
+
+        val result = service.createXmlReportPayload("ref-1", answers(Information, Some(false), fatcaReportId), fiDetail, fatcaReportId)
+
+        result mustBe Left(AccountReportsEmpty())
       }
     }
 

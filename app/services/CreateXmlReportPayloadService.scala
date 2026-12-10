@@ -22,6 +22,7 @@ import models.TypeOfReport.{Information, NilReport}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation, NilReport as XmlNilReport}
 import models.manual.xml.{
+  AccountReportsEmpty,
   AccountReportsMissingInformation,
   CreateXmlReportPayload,
   MissingReportType,
@@ -59,23 +60,27 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
           case (XML_CRS, NewInformation) =>
             accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
               case Right(reports) =>
-                reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
-                  case Some(reportingFi) =>
-                    Right(
-                      CreateXmlReportPayload(
-                        messageRefId,
-                        xmlRegime,
-                        xmlReportType,
-                        reportId,
-                        accountReports = reports,
-                        reportFi = Some(reportingFi),
-                        sponsor = None,
-                        messageTypeIndic = Some("CRS701"),
-                        docTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+                if (reports.isEmpty) {
+                  Left(AccountReportsEmpty())
+                } else {
+                  reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
+                    case Some(reportingFi) =>
+                      Right(
+                        CreateXmlReportPayload(
+                          messageRefId,
+                          xmlRegime,
+                          xmlReportType,
+                          reportId,
+                          accountReports = reports,
+                          reportFi = Some(reportingFi),
+                          sponsor = None,
+                          messageTypeIndic = Some("CRS701"),
+                          docTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
+                        )
                       )
-                    )
-                  case None =>
-                    Left(MissingReportingFI())
+                    case None =>
+                      Left(MissingReportingFI())
+                  }
                 }
               case Left(error) =>
                 error match {
@@ -87,28 +92,32 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
           case (XML_FATCA, NewInformation) =>
             accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
               case Right(reports) =>
-                reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
-                  case Some(reportingFi) =>
-                    val sponsor = sponsorService.getSponsor(userAnswers, reportId)
-                    if (userAnswers.get(HaveSponsorPage()(reportId)).contains(true) && sponsor.isEmpty) {
-                      Left(MissingSponsor())
-                    } else {
-                      Right(
-                        CreateXmlReportPayload(
-                          messageRefId,
-                          xmlRegime,
-                          xmlReportType,
-                          reportId,
-                          accountReports = reports,
-                          reportFi = Some(reportingFi),
-                          sponsor = sponsor,
-                          docTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+                if (reports.isEmpty) {
+                  Left(AccountReportsEmpty())
+                } else {
+                  reportingFiService.getReportingFi(fiDetail, userAnswers, reportId) match {
+                    case Some(reportingFi) =>
+                      val sponsor = sponsorService.getSponsor(userAnswers, reportId)
+                      if (userAnswers.get(HaveSponsorPage()(reportId)).contains(true) && sponsor.isEmpty) {
+                        Left(MissingSponsor())
+                      } else {
+                        Right(
+                          CreateXmlReportPayload(
+                            messageRefId,
+                            xmlRegime,
+                            xmlReportType,
+                            reportId,
+                            accountReports = reports,
+                            reportFi = Some(reportingFi),
+                            sponsor = sponsor,
+                            docTypeIndic = Some(DocTypeIndic.FATCA_NEW_INFORMATION.xmlValue)
+                          )
                         )
-                      )
-                    }
+                      }
 
-                  case None =>
-                    Left(MissingReportingFI())
+                    case None =>
+                      Left(MissingReportingFI())
+                  }
                 }
               case Left(MissingField(message)) =>
                 Left(AccountReportsMissingInformation(message))
