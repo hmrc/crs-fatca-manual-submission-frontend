@@ -36,7 +36,7 @@ class AddressLookupConnector @Inject() (http: HttpClientV2, config: FrontendAppC
 
   def lookup[A](postCode: String)(read: Iterator[AddressLookup] => A)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[A] =
     http
-      .post(url"${config.addressLookUpUrl}/lookup")
+      .post(url"${config.addressLookUpUrl}")
       .setHeader("X-Hmrc-Origin" -> CRFA.toString)
       .withBody(Json.toJson(LookupAddressByPostcode(postCode, None)))
       .execute[HttpResponse]
