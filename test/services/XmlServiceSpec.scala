@@ -323,6 +323,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
               "DDProcedure",
               "AccountType"
             )
+          case None => fail("Expected account report elements missing")
         }
 
         val result = XMLValidator.validate(parsed, crsXsdPath)

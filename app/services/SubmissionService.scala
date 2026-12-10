@@ -17,18 +17,34 @@
 package services
 
 import com.google.inject.Inject
-import models.{ReportId, UserAnswers}
+import models.ServiceErrors.NoFiDetailFound
 import models.manual.ConversationId
+import models.manual.xml.{FiDetailsNotFound, XmlProcessingError}
+import models.{ReportId, UserAnswers}
+import play.api.Logging
+import uk.gov.hmrc.http.HeaderCarrier
 import utils.manual.MessageRefIdGenerator
 
 import java.util.UUID
-import scala.concurrent.Future
+import scala.concurrent.{ExecutionContext, Future}
 
-class SubmissionService @Inject() () {
+class SubmissionService @Inject() (createXmlReportPayloadService: CreateXmlReportPayloadService, xmlService: XmlService, viewFIService: ViewFIService) extends Logging {
 
-  def submit(userAnswers: UserAnswers, reportId: ReportId): Future[ConversationId] = {
-    val fiid         = reportId.fiId
+  def submit(userAnswers: UserAnswers, reportId: ReportId, subscriptionId: String)(using ec: ExecutionContext, hc: HeaderCarrier): Future[ConversationId] = {
+    val fiId         = reportId.fiId
     val messageRefId = MessageRefIdGenerator.generate(reportId.reportingYear, reportId.fiId)
-    Future.successful(ConversationId(UUID.randomUUID().toString))
+    viewFIService.getFIDetail(subscriptionId, fiId).flatMap {
+      fiDetail =>
+        (for {
+          payload    <- createXmlReportPayloadService.createXmlReportPayload(messageRefId, userAnswers, fiDetail, reportId)
+          xmlPayLoad <- xmlService.createXml(payload, reportId)
+        } yield xmlPayLoad) match {
+          case Left(error) =>
+            logger.error(error.message)
+            Future.failed(XmlProcessingError(error.message))
+          case Right(xmlElems) =>
+            Future.successful(ConversationId(UUID.randomUUID().toString))
+        }
+    }
   }
 }

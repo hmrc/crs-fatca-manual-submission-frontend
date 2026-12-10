@@ -49,7 +49,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
   ): Either[XmlReportPayloadError, CreateXmlReportPayload] = {
     val xmlRegime = if reportId.regime == CRS then XML_CRS else XML_FATCA
 
-    reportTypeOf(userAnswers).fold(
+    reportTypeOf(reportId.reportType).fold(
       error => Left(error),
       xmlReportType =>
         (xmlRegime, xmlReportType) match {
@@ -148,10 +148,9 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
     )
   }
 
-  private def reportTypeOf(userAnswers: UserAnswers): Either[XmlReportPayloadError, XmlReportType] =
-    userAnswers.get(TypeOfReportPage) match {
-      case Some(Information) => Right(NewInformation)
-      case Some(NilReport)   => Right(XmlNilReport)
-      case None              => Left(MissingReportType())
+  private def reportTypeOf(reportType: TypeOfReport): Either[XmlReportPayloadError, XmlReportType] =
+    reportType match {
+      case Information => Right(NewInformation)
+      case NilReport   => Right(XmlNilReport)
     }
 }

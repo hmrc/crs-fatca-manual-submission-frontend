@@ -57,7 +57,7 @@ class SendYourReportController @Inject() (
       implicit val reportId = request.reportId
       val userAnswers       = request.userAnswers
 
-      service.submit(userAnswers, reportId).flatMap {
+      service.submit(userAnswers, reportId, request.fatcaId).flatMap {
         id =>
           for {
             updatedUA <- Future.fromTry(userAnswers.setWithReportId(ConversationIdPage(reportId), id))

@@ -80,9 +80,7 @@ object XmlMarshaller {
         </sfa:Street>{
       address.county
         .map(
-          coun => <sfa:DistrictName>
-        {coun.escapeSpecialCharacters}
-      </sfa:DistrictName>
+          coun => <sfa:DistrictName>{coun.escapeSpecialCharacters}</sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }<sfa:PostCode>
@@ -106,9 +104,7 @@ object XmlMarshaller {
         </sfa:Street>{
       address.addressLine4
         .map(
-          reg => <sfa:DistrictName>
-        {reg.escapeSpecialCharacters}
-      </sfa:DistrictName>
+          reg => <sfa:DistrictName>{reg.escapeSpecialCharacters}</sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }{
