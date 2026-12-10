@@ -18,7 +18,7 @@ package connectors
 
 
 import com.github.tomakehurst.wiremock.http.Fault
-import models.ServiceErrors.{AddressLookup_Error, Other_Error}
+import models.ServiceErrors.AddressLookup_Error
 import models.response.{AddressLookup, Country}
 import org.scalatest.RecoverMethods.recoverToExceptionIf
 import org.scalatest.freespec.AnyFreeSpec
@@ -148,14 +148,14 @@ class AddressLookupConnectorISpec extends ISpecBase {
 
       }
 
-      "must throw an exception when connector has exception" in {
+      "must fail with AddressLookup_Error when the connection closes without a response" in {
         stubPostFault(findByPostCode, Fault.EMPTY_RESPONSE)
 
-        val ex = recoverToExceptionIf[Other_Error.type] {
+        val ex = recoverToExceptionIf[AddressLookup_Error.type] {
           connector.lookup(postcode)(_.toVector.sorted)
         }.futureValue
 
-        ex mustBe Other_Error
+        ex mustBe AddressLookup_Error
 
       }
 

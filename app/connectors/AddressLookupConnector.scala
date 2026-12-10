@@ -59,8 +59,11 @@ class AddressLookupConnector @Inject() (http: HttpClientV2, config: FrontendAppC
           }
       }
       .recoverWith {
-        case _: Exception =>
-          logger.error("Unable to read address lookup response")
-          Future.failed(Other_Error)
+        case AddressLookup_Error =>
+          Future.failed(AddressLookup_Error)
+
+        case e: Exception =>
+          logger.error("Unable to read address lookup response", e)
+          Future.failed(AddressLookup_Error)
       }
 }
