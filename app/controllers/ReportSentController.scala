@@ -26,9 +26,6 @@ import views.html.ReportSentView
 
 class ReportSentController @Inject()(
                                        override val messagesApi: MessagesApi,
-                                       identify: IdentifierAction,
-                                       getData: DataRetrievalAction,
-                                       requireData: DataRequiredAction,
                                        reportIdAction: ReportIdRequiredAction,
                                        val controllerComponents: MessagesControllerComponents,
                                        view: ReportSentView
@@ -37,6 +34,7 @@ class ReportSentController @Inject()(
   def onPageLoad: Action[AnyContent] = Action {
     implicit request =>
       val fileSummary = ReportSentViewModel.getSummaryRows()
-      Ok(view(fileSummary))
+      val emailContent = ReportSentViewModel.getEmailsForFiIsUser("email1", Some("email2"))
+      Ok(view(fileSummary, emailContent))
   }
 }

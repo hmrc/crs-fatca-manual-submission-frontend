@@ -1399,3 +1399,10 @@ reportSent.messageRefId.value = Your new information has the MessageRefId {0}
 reportSent.financialInstitution.key = Financial institution
 reportSent.reportingPeriod.key = Reporting period
 reportSent.para.1 = We have sent a confirmation email to {0}
+reportSent.h2.1 = What happens next
+reportSent.para.2 = We will contact you if we have any questions about your report.
+reportSent.h2.2 = Before you go
+reportSent.para.3 = Your feedback helps us make our service better.
+reportSent.para.4 = {0} to share your feedback on this service.
+reportSent.para.4.link = Take a short survey
+

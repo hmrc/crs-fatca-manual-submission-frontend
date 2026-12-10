@@ -14,16 +14,20 @@
  * limitations under the License.
  *@
 
+@import config.FrontendAppConfig
+
 @this(
         layout: templates.Layout,
         govukButton: GovukButton,
         govukPanel: GovukPanel,
         govukSummaryList: GovukSummaryList,
         heading: components.Heading,
-        para: components.Paragraph
+        para: components.Paragraph,
+        link: components.Link,
+        config: FrontendAppConfig
 )
 
-@(fileSummary: SummaryList)(implicit request: Request[_], messages: Messages)
+@(fileSummary: SummaryList, emailContent: String)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = titleNoForm(messages("reportSent.title")), showBackLink = false) {
 
@@ -33,11 +37,14 @@
     ))
     @govukSummaryList(fileSummary)
 
-@para("reportSent.para.1")
-@para("reportSent.para.2")
-@para("reportSent.para.3")
-@para("reportSent.para.4")
+    @para("reportSent.para.1", emailContent)
 
+    @heading(messages("reportSent.h2.1"), level = "h2", size = "m")
+    @para("reportSent.para.2")
+
+    @heading(messages("reportSent.h2.2"), level = "h2", size = "m")
+    @para("reportSent.para.3")
+    @para("reportSent.para.4", htmlArgs = Seq(link(config.signOutUrl, messages("reportSent.para.4.link"), asPara = false)))
 
 
 }

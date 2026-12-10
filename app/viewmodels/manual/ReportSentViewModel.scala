@@ -23,11 +23,11 @@ import utils.DateTimeFormats.*
 
 import java.time.LocalDate
 
+case class FileDetailsModel(reportInformation: String, financialInstitutionName: String, messageRefId: String, reportingPeriod: LocalDate)
+
 object ReportSentViewModel {
 
-  case class FileDetailsModel(reportInformation: String, financialInstitutionName: String, messageRefId: String, reportingPeriod: LocalDate)
-
-  val placeholderDetails = FileDetailsModel(
+  private val placeholderDetails = FileDetailsModel( // TODO REMOVE
     financialInstitutionName = "test",
     reportInformation = "test",
     messageRefId = "test",
@@ -49,7 +49,7 @@ object ReportSentViewModel {
             content = Text(messages("reportSent.messageRefId.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(messages("reportSent.messageRefId.value",placeholderDetails.messageRefId)))
+          value = Value(content = Text(messages("reportSent.messageRefId.value", placeholderDetails.messageRefId)))
         ),
         SummaryListRow(
           key = Key(
@@ -68,7 +68,9 @@ object ReportSentViewModel {
       )
     )
 
-  def getEmailConfirmationMessage(regFirstEmail: String, regSecondEmail: Option[String], fiFirstEmail: Option[String], fiSecondEmail: Option[String])(using messages: Messages): String =
+  def getEmailConfirmationMessage(regFirstEmail: String, regSecondEmail: Option[String], fiFirstEmail: Option[String], fiSecondEmail: Option[String])(using
+    messages: Messages
+  ): String =
     val emails = (fiFirstEmail, regSecondEmail, fiSecondEmail) match {
       case (Some(fiFirst), Some(regSec), Some(fiSec)) => s"$regFirstEmail, $regSec, $fiFirst and $fiSec"
       case (Some(fiFirst), Some(regSec), None)        => s"$regFirstEmail, $regSec and $fiFirst"
