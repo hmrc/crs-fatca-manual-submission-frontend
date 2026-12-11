@@ -28,7 +28,6 @@ import models.manual.xml.{
   AccountReportsEmpty,
   AccountReportsMissingInformation,
   CreateXmlReportPayload,
-  MissingReportType,
   MissingReportingFI,
   MissingSponsor,
   XmlRegime,

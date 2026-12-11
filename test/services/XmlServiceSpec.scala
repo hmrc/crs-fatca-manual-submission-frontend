@@ -20,14 +20,12 @@ import base.{SpecBase, XmlHelpers}
 import models.NumberType.Iban
 import models.SubmissionsConstants.FATCA
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
-import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder, SubstantialOwner}
-import models.{AccountBalance, Currency, DocTypeIndic, ReportId, UkAddress}
-import models.manual.{IndividualType, OrgPartyType, Payment, TaxResidentInformation}
-import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFI, ReportingFIWithFiler, Sponsor}
-import models.manual.account.{AccountNumber, AccountPaymentsAmount}
+import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder}
+import models.manual.OrgPartyType.*
 import models.manual.account.PaymentType.{CRSDividends, FATCADividends}
 import models.manual.account.WhatAccountType.Depository
 import models.manual.account.report.AccountReportForMarshaller
+import models.manual.account.{AccountNumber, AccountPaymentsAmount}
 import models.manual.accountHolders.EquityInterestType.{BeneficiaryEquivalent, SettlorOfTrust}
 import models.manual.accountHolders.OrganisationCrs.PassiveWithMultiplePersons
 import models.manual.accountHolders.OrganisationFatca.OwnerDocumented
@@ -36,10 +34,12 @@ import models.manual.accountHolders.{IndividualDateOfBirth, IndividualName, Indi
 import models.manual.cpso.ControllingPersonType.OwnershipOfLegalPerson
 import models.manual.filercategory.WhatTypeOfFiler.Registered
 import models.manual.filercategory.WhatTypeOfFilerIsSponsor.DirectNonFinancial
+import models.manual.xml.*
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation, NilReport}
-import models.manual.xml.{AccountReportsEmpty, CreateXmlReportPayload, MissingReportingFI, XmlRegime, XmlReportType}
-import models.response.{AddressDetails, Country, FIDetail}
+import models.manual.{IndividualType, OrgPartyType, Payment, TaxResidentInformation}
+import models.response.Country
+import models.{AccountBalance, Currency, ReportId, UkAddress}
 import utils.XMLValidator
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
@@ -63,18 +63,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
     residency = Seq(residency),
     reportId = reportId.copy(regime = FATCA),
     filerCategory = DirectNonFinancial
-  )
-
-  private val fiDetail = FIDetail(
-    FIID = "TES683373339",
-    FIName = "First FI",
-    SubscriptionID = "subscription-id",
-    TINDetails = None,
-    GIIN = None,
-    IsFIUser = true,
-    AddressDetails = AddressDetails("1 Street", None, None, None, Some("GB"), None),
-    PrimaryContactDetails = None,
-    SecondaryContactDetails = None
   )
 
   val fatcAccount = FatcaAccount(
@@ -164,9 +152,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
 
   private def reportingFi(report: ReportId = reportId): OrgPartyType.ReportingFI =
     OrgPartyType.ReportingFI("First FI", ukAddress, Seq(residency), report)
-
-  private def sponsor(report: ReportId = reportId): OrgPartyType.Sponsor =
-    OrgPartyType.Sponsor("Sponsor Ltd", ukAddress, Seq(residency), report, DirectNonFinancial)
 
   def createPayLoad(messageRefId: String = messageRefId,
                     xmlRegime: XmlRegime,
@@ -287,6 +272,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
               "ReportingFI",
               "ReportingGroup"
             )
+          case _ => fail("Expected CrsBody elems missing")
         }
 
         (parsed \ "CrsBody" \ "ReportingFI").headOption match {
@@ -298,6 +284,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
               "Address",
               "DocSpec"
             )
+          case _ => fail("Expected reporting FI elems missing")
         }
 
         (parsed \ "CrsBody" \ "ReportingFI").headOption match {
@@ -309,6 +296,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
               "Address",
               "DocSpec"
             )
+          case _ => fail("Expected Reporting FI elements missing")
         }
 
         (parsed \ "CrsBody" \ "ReportingGroup" \ "AccountReport").headOption match {
@@ -323,7 +311,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
               "DDProcedure",
               "AccountType"
             )
-          case None => fail("Expected account report elements missing")
+          case _ => fail("Expected account report elements missing")
         }
 
         val result = XMLValidator.validate(parsed, crsXsdPath)

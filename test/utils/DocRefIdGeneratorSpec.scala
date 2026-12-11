@@ -30,8 +30,6 @@ class DocRefIdGeneratorSpec extends SpecBase {
     val messageRefId = "GB2025GB-ABC1234567890-A123BCDEF45678"
 
     "create a document Ref from message ref id" in {
-      val expected = "ade35956894d3e97b6b817af2ca08fe6"
-
       val result = DocRefIdGenerator.crs(messageRefId, generateUuid)
       println(result)
       result mustBe s"GB2025GB-ABC1234567890-A123BCDEF45678-ade35956894d3e97b6b817af2ca08fe6"
@@ -41,8 +39,6 @@ class DocRefIdGeneratorSpec extends SpecBase {
   "FATCA" - {
     val messageRefId = "GB2025GB-ABC1234567890-A123BCDEF45678"
     "create a doc ref id" in {
-      val expected = "ade35956894d3e97b6b817af2ca08fe6".take(24)
-
       val result = DocRefIdGenerator.fatca(reportId, messageRefId, generateUuid)
       result mustBe s"2025-TestfiID-GB2025GB-ABC1234567890-A123BCDEF45678ade35956894d3e97b6b817af"
     }

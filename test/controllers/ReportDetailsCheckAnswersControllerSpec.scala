@@ -20,12 +20,11 @@ import base.SpecBase
 import connectors.DatabaseConnector
 import models.CrsOrFatca.Crs
 import models.FiIdentifiers
-import models.TypeOfReport.Information
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 import org.mockito.Mockito.{verify, when}
 import pages.FiDetailsPage
-import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*

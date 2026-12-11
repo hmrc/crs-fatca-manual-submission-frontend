@@ -17,9 +17,8 @@
 package services
 
 import com.google.inject.Inject
-import models.ServiceErrors.NoFiDetailFound
 import models.manual.ConversationId
-import models.manual.xml.{FiDetailsNotFound, XmlProcessingError}
+import models.manual.xml.XmlProcessingError
 import models.{ReportId, UserAnswers}
 import play.api.Logging
 import uk.gov.hmrc.http.HeaderCarrier

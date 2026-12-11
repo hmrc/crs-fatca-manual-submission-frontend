@@ -30,10 +30,6 @@ import java.time.Instant
 
 class AccountReportSpec extends SpecBase {
 
-  private val oldestCreated = Instant.parse("2026-11-27T22:24:56Z")
-  private val middleCreated = Instant.parse("2026-11-27T22:26:40Z")
-  private val newestCreated = Instant.parse("2026-11-27T22:28:30Z")
-
   private def account(id: String, creationDateTime: Option[Instant] = None): Account =
     Account(
       whatIsAccountNumber = Some(s"ACC-$id"),
