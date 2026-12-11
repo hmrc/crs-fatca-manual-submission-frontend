@@ -28,7 +28,6 @@ import play.api.libs.json.Json
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import services.SubmissionService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
-import utils.manual.MessageRefIdGenerator
 import views.html.manual.SendYourReportView
 
 import javax.inject.Inject
@@ -47,9 +46,7 @@ class SendYourReportController @Inject() (
 
   def onPageLoad: Action[AnyContent] = actions.withReportIdRequired() {
     implicit request =>
-      val reportId     = request.reportId
-      val messageRefId = MessageRefIdGenerator.generate(reportId.reportingYear, reportId.fiId)
-      Ok(view(messageRefId))
+      Ok(view())
   }
 
   def onSubmit(): Action[AnyContent] = actions.withReportIdRequired().async {
@@ -57,13 +54,20 @@ class SendYourReportController @Inject() (
       implicit val reportId = request.reportId
       val userAnswers       = request.userAnswers
 
-      service.submit(userAnswers, reportId, request.fatcaId).flatMap {
-        id =>
-          for {
-            updatedUA <- Future.fromTry(userAnswers.setWithReportId(ConversationIdPage(reportId), id))
-            _         <- repository.set(updatedUA)
-          } yield Redirect(controllers.routes.UnderConstructionController.onPageLoad())
-      }
+      service
+        .submit(userAnswers, reportId, request.fatcaId)
+        .flatMap {
+          id =>
+            for {
+              updatedUA <- Future.fromTry(userAnswers.setWithReportId(ConversationIdPage(reportId), id))
+              _         <- repository.set(updatedUA)
+            } yield Redirect(controllers.routes.UnderConstructionController.onPageLoad())
+        }
+        .recoverWith {
+          case _ =>
+            logger.error("Submission failed")
+            Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
+        }
   }
 
   def getStatus: Action[AnyContent] = actions.withReportIdRequired().async {

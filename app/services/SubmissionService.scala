@@ -28,7 +28,8 @@ import utils.manual.MessageRefIdGenerator
 import java.util.UUID
 import scala.concurrent.{ExecutionContext, Future}
 
-class SubmissionService @Inject() (createXmlReportPayloadService: CreateXmlReportPayloadService, xmlService: XmlService, viewFIService: ViewFIService) extends Logging {
+class SubmissionService @Inject() (createXmlReportPayloadService: CreateXmlReportPayloadService, xmlService: XmlService, viewFIService: ViewFIService)
+    extends Logging {
 
   def submit(userAnswers: UserAnswers, reportId: ReportId, subscriptionId: String)(using ec: ExecutionContext, hc: HeaderCarrier): Future[ConversationId] = {
     val fiId         = reportId.fiId
@@ -36,7 +37,7 @@ class SubmissionService @Inject() (createXmlReportPayloadService: CreateXmlRepor
     viewFIService.getFIDetail(subscriptionId, fiId).flatMap {
       fiDetail =>
         (for {
-          payload    <- createXmlReportPayloadService.createXmlReportPayload(messageRefId, userAnswers, fiDetail, reportId)
+          payload    <- createXmlReportPayloadService.createXmlReportPayload(messageRefId.value, userAnswers, fiDetail, reportId)
           xmlPayLoad <- xmlService.createXml(payload, reportId)
         } yield xmlPayLoad) match {
           case Left(error) =>

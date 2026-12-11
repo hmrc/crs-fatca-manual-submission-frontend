@@ -301,7 +301,7 @@ class SendAReportSpec extends SpecBase {
 
       ready.sections.last.tasks.head.status mustBe Incomplete
       ready.sections.last.tasks.head.href mustBe
-        Some(controllers.routes.UnderConstructionController.onPageLoad().url)
+        Some(controllers.manual.routes.SendYourReportController.onPageLoad().url)
 
       ready.sections
         .flatMap(_.tasks)
