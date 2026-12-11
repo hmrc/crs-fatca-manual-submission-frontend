@@ -20,7 +20,6 @@ import base.SpecBase
 import org.scalatest.matchers.should.Matchers.{should, shouldEqual}
 import utils.manual.MessageRefIdGenerator
 
-import java.time.Year
 import scala.language.postfixOps
 
 class MessageRefIdGeneratorSpec extends SpecBase {
@@ -28,7 +27,7 @@ class MessageRefIdGeneratorSpec extends SpecBase {
   "MessageRefIdGenerator" - {
     "must return messageRefId" in {
       val result = MessageRefIdGenerator.generate(2024, "TestSendingCompanyIn")
-      val parts  = result.split("-")
+      val parts  = result.value.split("-")
 
       parts.length mustBe 3
       parts(0) mustBe "GB2024GB"

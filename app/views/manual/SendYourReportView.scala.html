@@ -25,7 +25,7 @@
         appConfig: config.FrontendAppConfig
 )
 
-@(messageRefId: String)(implicit request: Request[_], messages: Messages)
+@()(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = titleNoForm(messages("sendYourReport.title"))) {
 
@@ -35,13 +35,10 @@
         <input type="hidden" id="maxSpinnerDuration" value="@appConfig.maxSpinnerCounter" />
         <input type="hidden" id="slowJourneyUrl" value="@routes.UnderConstructionController.onPageLoad().url" />
         <input type="hidden" id="technicalDifficultiesRedirectUrl" value="@routes.JourneyRecoveryController.onPageLoad().url" />
-        <input type="hidden" name="messageRefId" value="@messageRefId" />
         <input type="hidden" id="processingMessage" value="@messages("sendYourReport.status.p1")" />
         @heading(messages("sendYourReport.heading"))
         @para("sendYourReport.p1")
-        @para(messages("sendYourReport.p2"), classes = "govuk-!-margin-bottom-0")
-        <p class="govuk-body">@messageRefId</p>
-        @para(messages("sendYourReport.p3"))
+        @para(messages("sendYourReport.p2"))
         <div id="processing" aria-live="polite" role="status" class="govuk-!-margin-bottom-5 govuk-!-margin-top-5">
         </div>
         @govukButton(

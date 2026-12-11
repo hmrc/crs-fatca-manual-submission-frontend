@@ -1401,6 +1401,5 @@ sendAReport.link.1 = Delete draft
 sendYourReport.title = Send your report
 sendYourReport.heading = Send your report
 sendYourReport.p1 = We’ll now check your report and send you to another page once completed.
-sendYourReport.p2 = The MessageRefId (Report ID) is:
-sendYourReport.p3 = By sending this report, you are confirming that the information is correct and complete to the best of your knowledge.
+sendYourReport.p2 = By sending this report, you are confirming that the information is correct and complete to the best of your knowledge.
 sendYourReport.status.p1 = We are checking your file

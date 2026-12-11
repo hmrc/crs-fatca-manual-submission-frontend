@@ -16,14 +16,16 @@
 
 package utils.manual
 
+import models.manual.MessageRefId
+
 import java.util.UUID
 
 object MessageRefIdGenerator {
 
-  def generate(reportingPeriod: Int, sendingCompanyIn: String): String = {
+  def generate(reportingPeriod: Int, sendingCompanyIn: String): MessageRefId = {
     val sequence       = 8
     val randomSequence = UUID.randomUUID().toString.toUpperCase.take(sequence)
-    s"GB${reportingPeriod}GB-$sendingCompanyIn-$randomSequence"
+    MessageRefId(s"GB${reportingPeriod}GB-$sendingCompanyIn-$randomSequence")
   }
 
 }
