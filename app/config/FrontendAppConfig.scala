@@ -64,4 +64,7 @@ class FrontendAppConfig @Inject() (configuration: Configuration, servicesConfig:
 
   lazy val addressLookUpUrl: String =
     configuration.get[Service]("microservice.services.address-lookup").baseUrl
+
+  val minSpinnerCounter: Int = configuration.get[Int]("min.spinner.counter")
+  val maxSpinnerCounter: Int = configuration.get[Int]("max.spinner.counter")
 }

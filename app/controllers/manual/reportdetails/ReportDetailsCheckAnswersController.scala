@@ -66,7 +66,7 @@ class ReportDetailsCheckAnswersController @Inject() (
         year       <- request.userAnswers.get(ReportingYearPage)
         reportType <- request.userAnswers.get(TypeOfReportPage)
       } yield (
-        ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId),
+        ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, reportType),
         fiDetail.fiName,
         reportType
       )
@@ -88,4 +88,5 @@ class ReportDetailsCheckAnswersController @Inject() (
             }
       }
   }
+
 }

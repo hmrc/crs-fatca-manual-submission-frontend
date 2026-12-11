@@ -16,13 +16,14 @@
 
 package utils.manual
 
+import models.SubmissionsConstants.CRS
 import models.manual.AccountType.{CrsAccount, FatcaAccount}
 import models.manual.IndividualType.{ControllingPerson, CrsIndividualAccountHolder}
 import models.manual.OrgPartyType.{CrsAccountHolder, FatcaAccountHolder, ReportingFIWithFiler, Sponsor}
 import models.manual.accountHolders.{EquityInterestType, SelfCertification}
 import models.manual.cpso.{ControllingPersonType, CpsoSelfCertification}
 import models.manual.*
-import models.{AddressNonUk, ReportId, UkAddress}
+import models.{AddressNonUk, DocSpec, ReportId, UkAddress}
 
 import java.time.LocalDate
 import scala.xml.*
@@ -48,17 +49,14 @@ object XmlMarshaller {
         .replaceAll("['’`]", "&apos;")
       Unparsed(escaped)
 
-  private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId): NodeSeq =
-    <sfa:ResCountryCode>
-      {residency.country.code}
-    </sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
+  private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId, isIndividual: Boolean = false): NodeSeq =
+    <sfa:ResCountryCode>{residency.country.code}</sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
       residency.taxIdentifierNumber
         .map(
           taxId =>
-            <sfa:TIN issuedBy={residency.country.code}>
-          {taxId.escapeSpecialCharacters}
-        </sfa:TIN>
-              .copy(prefix = repId.getChildPrefix(true), label = repId.tinLabel)
+            val tinLabel = if (isIndividual && repId.regime == CRS) "TIN" else repId.tinLabel
+            <sfa:TIN issuedBy={residency.country.code}>{taxId.escapeSpecialCharacters}</sfa:TIN>
+              .copy(prefix = repId.getChildPrefix(true), label = tinLabel)
         )
         .getOrElse(NodeSeq.Empty)
     }
@@ -75,18 +73,14 @@ object XmlMarshaller {
 
   private def ukAddressToAddressFix(address: UkAddress, repId: ReportId): NodeSeq =
     <sfa:Address>
-      <sfa:CountryCode>
-        {address.country}
-      </sfa:CountryCode>
+      <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
         <sfa:Street>
           {address.addressLine1.escapeSpecialCharacters}
         </sfa:Street>{
       address.county
         .map(
-          coun => <sfa:DistrictName>
-        {coun.escapeSpecialCharacters}
-      </sfa:DistrictName>
+          coun => <sfa:DistrictName>{coun.escapeSpecialCharacters}</sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }<sfa:PostCode>
@@ -103,18 +97,14 @@ object XmlMarshaller {
 
   private def nonUkAddressToAddressFix(address: AddressNonUk, repId: ReportId): NodeSeq =
     <sfa:Address>
-      <sfa:CountryCode>
-        {address.country}
-      </sfa:CountryCode>
+      <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
         <sfa:Street>
           {address.addressLine1.escapeSpecialCharacters}
         </sfa:Street>{
       address.addressLine4
         .map(
-          reg => <sfa:DistrictName>
-        {reg.escapeSpecialCharacters}
-      </sfa:DistrictName>
+          reg => <sfa:DistrictName>{reg.escapeSpecialCharacters}</sfa:DistrictName>
         )
         .getOrElse(NodeSeq.Empty)
     }{
@@ -137,41 +127,67 @@ object XmlMarshaller {
   private def filerCategoryToXml(filer: String): NodeSeq =
     <ftc:FilerCategory>{filer}</ftc:FilerCategory>
 
-  private def crsAccountHolderToXml(selfCertification: SelfCertification, interestType: Option[EquityInterestType]): NodeSeq =
-    <crs:SelfCert>
-        {selfCertification.toString}
-      </crs:SelfCert> ++
-      interestType
-        .map(
-          intType => <crs:EquityInterestType>
-          {intType.xmlValue}
-        </crs:EquityInterestType>
-        )
-        .getOrElse(NodeSeq.Empty)
+  // CrsXML_v3.0.xsd AccountHolder_Type: EquityInterestType*, SelfCert, then Individual | (Organisation + AcctHolderType)
+  private def crsAccountHolderToXml(selfCertification: SelfCertification, interestTypes: Seq[EquityInterestType]): NodeSeq =
+    NodeSeq.fromSeq(
+      interestTypes.map(
+        intType => <crs:EquityInterestType>{intType.xmlValue}</crs:EquityInterestType>
+      )
+    ) ++ <crs:SelfCert>{selfCertification.toString}</crs:SelfCert>
 
   private def accountHolderToXml(accountHolderType: String, reportId: ReportId): NodeSeq =
-    <ftc:AcctHolderType>
-      {accountHolderType}
-    </ftc:AcctHolderType>.copy(prefix = reportId.parentPrefix)
+    <ftc:AcctHolderType>{accountHolderType}</ftc:AcctHolderType>.copy(prefix = reportId.parentPrefix)
 
-  def toOrganisationPartyType(organisation: OrgPartyType): Elem = {
-    // TODO docSpec logic
+  // Schema order:
+  //   CRS  AccountHolder_Type        : EquityInterestType*, SelfCert, (Individual | (Organisation, AcctHolderType))
+  //   FATCA AccountHolder_Type       : (Individual | (Organisation, AcctHolderType))
+  //   CRS/FATCA ReportingFI, Sponsor : ResCountryCode*, TIN*/IN*, Name, Address, FilerCategory?   (no Organisation wrapper)
+  //   FATCA SubstantialOwner         : Organisation
+  // DocSpec is the last child of Sponsor, ReportingFi and ReportingFiWithFiler
+  def toOrganisationPartyType(organisation: OrgPartyType, docSpec: Option[DocSpec] = None): Elem = {
+    val reportId = organisation.reportId
+
     val addressFix = organisation.address match {
-      case uk: UkAddress        => ukAddressToAddressFix(uk, organisation.reportId)
-      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, organisation.reportId)
+      case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
+      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
-    val orgName         = <sfa:Name>{organisation.name.escapeSpecialCharacters}</sfa:Name>.copy(prefix = organisation.reportId.getChildPrefix(true))
-    val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, organisation.reportId)))
-    val additionalInfo = organisation match {
-      case ah: CrsAccountHolder     => accountHolderToXml(ah.accountHolderType.toString, ah.reportId) ++ crsAccountHolderToXml(ah.selfCert, ah.interestType)
-      case ah: FatcaAccountHolder   => accountHolderToXml(ah.accountHolderType.toString, ah.reportId)
-      case fi: ReportingFIWithFiler => filerCategoryToXml(fi.filerCategory.xmlValue)
-      case sponsor: Sponsor         => filerCategoryToXml(sponsor.filerCategory.xmlValue)
-      case _                        => NodeSeq.Empty
+
+    val orgName = <sfa:Name>
+        {organisation.name.escapeSpecialCharacters}
+      </sfa:Name>.copy(prefix = reportId.getChildPrefix(true))
+    val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, reportId)))
+    val partyContent    = taxIds ++ orgName ++ addressFix
+
+    // CRS account holders: EquityInterestType*, SelfCert come before the party content
+    val beforeParty: NodeSeq = organisation match {
+      case accountHolder: CrsAccountHolder => crsAccountHolderToXml(accountHolder.selfCert, accountHolder.interestTypes)
+      case _                               => NodeSeq.Empty
     }
-    val baseOrg: NodeSeq = wrapElement("Organisation", organisation.reportId)(taxIds ++ orgName ++ addressFix)
-    wrapElement(organisation.xmlElementName, organisation.reportId)(baseOrg ++ additionalInfo)
+
+    // AcctHolderType, FilerCategory are sibling of the party content. AcctHolderType no longer inside organization tag
+    val afterParty: NodeSeq = organisation match {
+      case accountHolder: CrsAccountHolder   => accountHolderToXml(accountHolder.accountHolderType.toString, reportId)
+      case accountHolder: FatcaAccountHolder => accountHolderToXml(accountHolder.accountHolderType.toString, reportId)
+      case reportingFi: ReportingFIWithFiler => filerCategoryToXml(reportingFi.filerCategory.xmlValue)
+      case sponsor: Sponsor                  => filerCategoryToXml(sponsor.filerCategory.xmlValue)
+      case _                                 => NodeSeq.Empty
+    }
+
+    val childContent =
+      if (wrapsOrganisation(organisation)) {
+        wrapElement("Organisation", reportId)(partyContent) ++ afterParty
+      } else {
+        partyContent ++ afterParty
+      }
+
+    val dcSpecXml = docSpec.map(docSpecToXml(_, reportId)).getOrElse(NodeSeq.Empty)
+
+    wrapElement(organisation.xmlElementName, reportId)(beforeParty ++ childContent ++ dcSpecXml)
   }
+
+  // Only account holders and substantial owners carry an Organisation element. Reporting FIs and sponsors shouldnt be wrapped in organisation.
+  private def wrapsOrganisation(organisation: OrgPartyType): Boolean =
+    organisation.xmlElementName == "AccountHolder" || organisation.xmlElementName == "SubstantialOwner"
 
   private def createNameType(firstName: String, lastName: String, reportId: ReportId) =
     <sfa:Name>
@@ -195,8 +211,8 @@ object XmlMarshaller {
         birthDate
           .map(
             birth => <sfa:BirthDate>
-        {birth.toString}
-      </sfa:BirthDate>
+              {birth.toString}
+            </sfa:BirthDate>
           )
           .getOrElse(NodeSeq.Empty)
       }{
@@ -210,59 +226,78 @@ object XmlMarshaller {
       }{
         region
           .map(
-            citySubEntity => <sfa:CitySubEntity>
+            citySubEntity => <sfa:CitySubentity>
         {citySubEntity.region.escapeSpecialCharacters}
-      </sfa:CitySubEntity>
+      </sfa:CitySubentity>
           )
           .getOrElse(NodeSeq.Empty)
       }{
         country
           .map(
             countOfBirth => <sfa:CountryInfo>
-        <sfa:CountryCode>
-          {countOfBirth.country}
-        </sfa:CountryCode>
-      </sfa:CountryInfo>
+              <sfa:CountryCode>{countOfBirth.country}</sfa:CountryCode>
+            </sfa:CountryInfo>
           )
           .getOrElse(NodeSeq.Empty)
       }
       </sfa:BirthInfo>.withPrefixRecursive(newPrefix = reportId.getChildPrefix(true))
     } else NodeSeq.Empty
 
-  private def createCPInfo(selfCert: CpsoSelfCertification, cpType: ControllingPersonType): NodeSeq =
-    <crs:CtrlgPersonType>{cpType.xmlValue}</crs:CtrlgPersonType>
+  private def createCPInfo(selfCert: CpsoSelfCertification, cpTypes: Seq[ControllingPersonType]): NodeSeq =
+    NodeSeq.fromSeq(
+      cpTypes.map(
+        cpType => <crs:CtrlgPersonType>{cpType.xmlValue}</crs:CtrlgPersonType>
+      )
+    ) ++
       <crs:SelfCert>{selfCert.toString}</crs:SelfCert>
 
+  // Schema order:
+  //   CRS  AccountHolder_Type     : EquityInterestType*, SelfCert, Individual
+  //   CRS  ControllingPerson_Type : Individual, CtrlgPersonType*, SelfCert
+  //   FATCA SubstantialOwner_Type : Individual
+  //   FATCA SubstantialOwner_Type > Individual sub elements : ResCountryCode+, TIN*, Name, Address+, Nationality*, BirthInfo?
   def toIndividualType(individual: IndividualType): Elem = {
-    // TODO docSpec logic
-    val addressFix = individual.address match {
-      case uk: UkAddress        => ukAddressToAddressFix(uk, individual.reportId)
-      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, individual.reportId)
-    }
-    val individualName  = createNameType(individual.firstName, individual.lastName, individual.reportId)
-    val birthInfo       = createBirthInfo(individual.reportId, individual.birthDate, individual.country, individual.city, individual.region)
-    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, individual.reportId)))
-    val additionalInformation = individual match {
-      case ind: CrsIndividualAccountHolder => crsAccountHolderToXml(ind.selfCert, ind.interestType)
-      case ind: ControllingPerson          => createCPInfo(ind.selfCert, ind.cpType)
-      case _                               => NodeSeq.Empty
-    }
-    val baseIndividual = wrapElement("Individual", individual.reportId)(individualName ++ addressFix ++ taxIds ++ birthInfo)
-    wrapElement(individual.xmlElementName, individual.reportId)(baseIndividual ++ additionalInformation)
-  }
+    val reportId = individual.reportId
 
-  private def getAccountData(account: AccountType, reportId: ReportId): NodeSeq =
-    account match {
-      case ac: CrsAccount   => getCrsAccountNumber(ac, reportId)
-      case ac: FatcaAccount => getFatcaAccountNumber(ac, reportId)
+    val addressFix = individual.address match {
+      case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
+      case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
+    val isIndividual    = true
+    val individualName  = createNameType(individual.firstName, individual.lastName, reportId)
+    val birthInfo       = createBirthInfo(reportId, individual.birthDate, individual.country, individual.city, individual.region)
+    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, reportId, isIndividual)))
+    val personContent   = taxIds ++ individualName ++ addressFix ++ birthInfo
+
+    val beforeIndividual: NodeSeq = individual match {
+      case accountHolder: CrsIndividualAccountHolder => crsAccountHolderToXml(accountHolder.selfCert, accountHolder.interestTypes)
+      case _                                         => NodeSeq.Empty
+    }
+
+    val afterIndividual: NodeSeq = individual match {
+      case controllingPerson: ControllingPerson => createCPInfo(controllingPerson.selfCert, controllingPerson.cpTypes)
+      case _                                    => NodeSeq.Empty
+    }
+
+    wrapElement(individual.xmlElementName, reportId)(
+      beforeIndividual ++ wrapElement("Individual", reportId)(personContent) ++ afterIndividual
+    )
+  }
 
   private def createPaymentType(payment: Payment, reportId: ReportId): NodeSeq =
     <ftc:Payment>
       <ftc:Type>{payment.paymentType.toString}</ftc:Type>
-      <ftc:PaymentAmnt currCode={payment.amount.currency.code}>
-        {payment.amount.amount}</ftc:PaymentAmnt>
+      <ftc:PaymentAmnt currCode={payment.amount.currency.code}>{payment.amount.amount}</ftc:PaymentAmnt>
     </ftc:Payment>.withPrefixRecursive(reportId.parentPrefix)
+
+  private def accountBalanceToXml(account: AccountType): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount =>
+        <crs:AccountBalance currCode={crsAccount.balance.currency.code}>{crsAccount.balance.amount}</crs:AccountBalance>
+
+      case fatcaAccount: FatcaAccount =>
+        <ftc:AccountBalance currCode={fatcaAccount.balance.currency.code}>{fatcaAccount.balance.amount}</ftc:AccountBalance>
+    }
 
   private def getCrsAccountNumber(account: CrsAccount, reportId: ReportId): NodeSeq = {
     val accountNumber = account.numberType
@@ -270,26 +305,13 @@ object XmlMarshaller {
         numType =>
           <crs:AccountNumber AcctNumberType={numType.xmlValue} UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={
             account.isClosed.toString
-          } DormantAccount={account.isDormant.toString}>
-        {account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
+          } DormantAccount={account.isDormant.toString}>{account.accountIdentifier.id.escapeSpecialCharacters}</crs:AccountNumber>
       )
       .getOrElse(<crs:AccountNumber UndocumentedAccount={account.isUndocumented.toString} ClosedAccount={account.isClosed.toString} DormantAccount={
         account.isDormant.toString
-      }>
-        {account.accountIdentifier.id}</crs:AccountNumber>)
-    val ddProcedureAndBalance = <crs:DDProcedure>{account.wasOpenInRP.xmlValue}</crs:DDProcedure> ++ <crs:AccountBalance currCode={
-      account.balance.currency.code
-    }>{account.balance.amount}</crs:AccountBalance>
-    val typeAndBalance = <crs:AccountType>{account.accountType}</crs:AccountType> ++ account.payments.flatMap(
-      payment => createPaymentType(payment, reportId)
-    )
-    val maybeJoint = account.howManyJointHolders
-      .map(
-        holders => <crs:JointAccount><crs:Number>
-      {holders}</crs:Number></crs:JointAccount>
-      )
-      .getOrElse(NodeSeq.Empty)
-    accountNumber ++ ddProcedureAndBalance ++ typeAndBalance ++ maybeJoint
+      }>{account.accountIdentifier.id}</crs:AccountNumber>)
+
+    accountNumber
   }
 
   private def getFatcaAccountNumber(ac: FatcaAccount, reportId: ReportId): NodeSeq =
@@ -297,22 +319,81 @@ object XmlMarshaller {
       .map(
         numType => <ftc:AccountNumber AcctNumberType={numType.xmlValue}>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>
       )
-      .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>
-      {ac.isClosed}</ftc:AccountClosed>.flatMap(
-      _ ++ <ftc:AccountBalance currCode={ac.balance.currency.code}>
-      {ac.balance.amount}</ftc:AccountBalance>
-        ++ ac.payments.flatMap(
+      .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>{ac.isClosed}</ftc:AccountClosed>
+
+  private def accountNumberToXml(account: AccountType, reportId: ReportId): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount     => getCrsAccountNumber(crsAccount, reportId)
+      case fatcaAccount: FatcaAccount => getFatcaAccountNumber(fatcaAccount, reportId)
+    }
+
+  // Everything that follows the account holders
+  private def accountTotalsToXml(account: AccountType, reportId: ReportId): NodeSeq =
+    account match {
+      case crsAccount: CrsAccount =>
+        accountBalanceToXml(crsAccount) ++
+          crsAccount.payments.flatMap(
+            payment => createPaymentType(payment, reportId)
+          ) ++
+          <crs:DDProcedure>{crsAccount.wasOpenInRP.xmlValue}</crs:DDProcedure> ++
+          <crs:AccountType>{crsAccount.accountType}</crs:AccountType> ++
+          crsAccount.howManyJointHolders
+            .map(
+              holders => <crs:JointAccount>
+                <crs:Number>{holders}</crs:Number>
+              </crs:JointAccount>
+            )
+            .getOrElse(NodeSeq.Empty)
+
+      case fatcaAccount: FatcaAccount =>
+        accountBalanceToXml(fatcaAccount) ++ fatcaAccount.payments.flatMap(
           payment => createPaymentType(payment, reportId)
         )
-    )
+    }
 
-  def toAccountReport(account: AccountType, reportId: ReportId)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
-    // TODO docSpec logic
+  // AccountReport order (CrsXML_v3.0.xsd / FatcaXML_v2.0.1.xsd):
+  //   CRS  : DocSpec, AccountNumber, AccountHolder*, ControllingPerson*, AccountBalance, Payment*, DDProcedure, AccountType, JointAccount?
+  //   FATCA: DocSpec, AccountNumber, AccountClosed?, AccountHolder, SubstantialOwner*, AccountBalance, Payment*, CARRef?, AdditionalData?
+  //   DocSpec is the first child of AccountReport
+  def toAccountReport(account: AccountType, reportId: ReportId, docSpec: Option[DocSpec] = None)(accountHolderAndMaybeSoCp: NodeSeq): Elem = {
+
     val accountSpecifics = wrapElement(
       "AccountReport",
       reportId
-    )(getAccountData(account, reportId) ++ accountHolderAndMaybeSoCp)
-    wrapElement("ReportingGroup", reportId)(accountSpecifics)
+    )(
+      docSpec.map(docSpecToXml(_, reportId)).getOrElse(NodeSeq.Empty) ++
+        accountNumberToXml(account, reportId) ++
+        accountHolderAndMaybeSoCp ++
+        accountTotalsToXml(account, reportId)
+    )
+    accountSpecifics
+    // wrapElement("ReportingGroup", reportId)(accountSpecifics)
+  }
+
+  def docSpecToXml(docSpec: DocSpec, reportId: ReportId): Elem = {
+    val childPrefix = if (reportId.regime == CRS) "stf" else "ftc"
+    def child(label: String, value: String) =
+      Elem(prefix = childPrefix, label = label, attributes = Null, scope = TopScope, minimizeEmpty = false, Text(value))
+
+    val children: Seq[Node] = Seq(
+      child("DocTypeIndic", docSpec.docTypeIndic.xmlValue),
+      child("DocRefId", docSpec.docRefId)
+    ) ++
+      docSpec.corrMessageRefId.map(child("CorrMessageRefId", _)).toSeq ++
+      docSpec.corrDocRefId.map(child("CorrDocRefId", _)).toSeq
+
+    Elem(prefix = reportId.parentPrefix, "DocSpec", attributes = Null, scope = TopScope, minimizeEmpty = false, children*)
+  }
+
+  def buildFatcaNilReportXml(docSpec: DocSpec, reportId: ReportId): Elem = {
+    val prefix = "ftc"
+    def child(label: String, value: String) =
+      Elem(prefix = prefix, label = label, attributes = Null, scope = TopScope, minimizeEmpty = false, Text(value))
+
+    val children = docSpecToXml(docSpec, reportId) ++
+      Seq(child("NoAccountToReport", "yes"))
+
+    Elem(prefix = prefix, "NilReport", attributes = Null, scope = TopScope, minimizeEmpty = false, children*)
   }
 
 }

@@ -16,8 +16,8 @@
 
 package models.viewModels
 
-import models.NumberType
-import models.manual.account.WhatAccountType
+import models.{AccountBalance, Currency, NumberType}
+import models.manual.account.{AccountPayment, WasAccountOpen, WhatAccountType}
 import play.api.libs.json.{Json, OFormat}
 
 import java.time.Instant
@@ -25,11 +25,22 @@ import java.time.Instant
 case class Account(
   haveNumber: Option[Boolean] = None,
   identifier: Option[String] = None,
-  numberType: Option[NumberType] = None,
+  numberType: Option[NumberType] = None, // xml value
   whatIsAccountNumber: Option[String] = None,
   whatAccountType: Option[WhatAccountType] = None,
   accountId: AccountId,
-  creationDateTime: Option[Instant] = None
+  creationDateTime: Option[Instant] = None,
+  isUndocumentedAccount: Option[Boolean] = None,
+  isDormantAccount: Option[Boolean] = None,
+  accountClosed: Option[Boolean] = None,
+  isJointAccount: Option[Boolean] = None,
+  havePayments: Option[Boolean] = None,
+  wasAccountOpen: Option[WasAccountOpen] = None, // yws, no, not reported
+  accountPayments: Option[Seq[AccountPayment]] = None,
+  whatWasTheAccountBalance: Option[AccountBalance] = None, // for fatca
+  howManyJointAccountHolders: Option[Int] = None,
+  whatWasTheAccountCurrency: Option[Currency] = None // present when account is closed CRA
+
 ) {
 
   def accountNumber: Option[String] =
