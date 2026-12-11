@@ -18,19 +18,18 @@ package services
 
 import com.google.inject.Inject
 import connectors.SubmissionConnector
+import models.ServiceErrors.Downstream_Error
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.ConversationId
 import models.manual.xml.XmlProcessingError
-import models.requests.CRSReportType.NewInformation
 import models.requests.MessageType.{CRS, FATCA}
-import models.requests.{CRSReportType, FATCAReportType, MessageType, ReportType, SubmissionRequest}
+import models.requests.*
 import models.{ReportId, SubmissionsConstants, UserAnswers}
 import play.api.Logging
 import uk.gov.hmrc.http.HeaderCarrier
 import utils.manual.MessageRefIdGenerator
 
 import java.time.LocalDate
-import java.util.UUID
 import scala.concurrent.{ExecutionContext, Future}
 
 class SubmissionService @Inject() (submissionConnector: SubmissionConnector,
@@ -61,7 +60,14 @@ class SubmissionService @Inject() (submissionConnector: SubmissionConnector,
               sendingCompanyIn = reportId.fiId,
               payload = xmlElems.toString
             )
-            submissionConnector.submit(submissionRequest).map(_.conversationId)
+            submissionConnector
+              .submit(submissionRequest)
+              .map(_.conversationId)
+              .recoverWith {
+                case error =>
+                  logger.error(s"Submission failed for $messageRefId: ${error.getMessage}", error)
+                  Future.failed(Downstream_Error)
+              }
         }
     }
   }
