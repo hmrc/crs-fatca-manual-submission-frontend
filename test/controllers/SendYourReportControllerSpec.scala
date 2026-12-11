@@ -108,7 +108,7 @@ class SendYourReportControllerSpec extends SpecBase {
               .onPageLoad()
               .url
 
-          verify(mockService).submit(any(), any(), any())
+          verify(mockService).submit(any(), any(), any())(using any(), any())
 
           verify(mockRepository).set(
             argThat[UserAnswers] {
@@ -153,7 +153,7 @@ class SendYourReportControllerSpec extends SpecBase {
               .onPageLoad()
               .url
 
-          verify(mockService).submit(any[UserAnswers], any[ReportId], any[String])
+          verify(mockService).submit(any[UserAnswers], any[ReportId], any[String])(using any(), any())
 
           verify(mockRepository, never()).set(any())(any())
         }
