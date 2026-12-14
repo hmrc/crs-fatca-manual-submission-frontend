@@ -142,7 +142,6 @@ object AccountReportTransformer {
       } else List.empty
     )
 
-  // Account Holders
   private def toAccountHolder(accountHolder: AccountHolder, reportId: ReportId): Either[MappingError, Party] =
     accountHolder.individualOrOrganisation match {
       case Some(HolderIndividual)   => toIndividualAccountHolder(accountHolder, reportId)
@@ -151,7 +150,6 @@ object AccountReportTransformer {
 
     }
 
-  // cpsos
   private def toCpso(cpso: ControllingOrSubstantialOwner, reportId: ReportId): Either[MappingError, Party] =
     cpso.individualOrOrganisation match {
       case Some(CpsoOrganisation) => toOrganisationCpso(cpso, reportId)
@@ -281,8 +279,6 @@ object AccountReportTransformer {
       }
 
     } yield individualType
-
-  // helper methods
 
   private def addressOf(accountHolder: AccountHolder): Option[AddressModel] =
     if (accountHolder.areTheyBasedInTheUk.contains(true)) {

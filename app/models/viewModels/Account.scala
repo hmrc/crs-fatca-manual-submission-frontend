@@ -25,7 +25,7 @@ import java.time.Instant
 case class Account(
   haveNumber: Option[Boolean] = None,
   identifier: Option[String] = None,
-  numberType: Option[NumberType] = None, // xml value
+  numberType: Option[NumberType] = None,
   whatIsAccountNumber: Option[String] = None,
   whatAccountType: Option[WhatAccountType] = None,
   accountId: AccountId,
@@ -35,12 +35,11 @@ case class Account(
   accountClosed: Option[Boolean] = None,
   isJointAccount: Option[Boolean] = None,
   havePayments: Option[Boolean] = None,
-  wasAccountOpen: Option[WasAccountOpen] = None, // yws, no, not reported
+  wasAccountOpen: Option[WasAccountOpen] = None,
   accountPayments: Option[Seq[AccountPayment]] = None,
-  whatWasTheAccountBalance: Option[AccountBalance] = None, // for fatca
+  whatWasTheAccountBalance: Option[AccountBalance] = None,
   howManyJointAccountHolders: Option[Int] = None,
-  whatWasTheAccountCurrency: Option[Currency] = None // present when account is closed CRA
-
+  whatWasTheAccountCurrency: Option[Currency] = None
 ) {
 
   def accountNumber: Option[String] =

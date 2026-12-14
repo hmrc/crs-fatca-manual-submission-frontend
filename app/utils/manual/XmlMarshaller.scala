@@ -75,24 +75,28 @@ object XmlMarshaller {
     <sfa:Address>
       <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
-        <sfa:Street>
-          {address.addressLine1.escapeSpecialCharacters}
-        </sfa:Street>{
+        <sfa:Street>{
+      if address.addressLine1.trim.nonEmpty then { address.addressLine1.escapeSpecialCharacters }
+      else NodeSeq.Empty
+    }</sfa:Street>{
       address.county
         .map(
-          coun => <sfa:DistrictName>{coun.escapeSpecialCharacters}</sfa:DistrictName>
+          coun =>
+            if (coun.trim.nonEmpty) {
+              <sfa:DistrictName>{coun.escapeSpecialCharacters}</sfa:DistrictName>
+            } else NodeSeq.Empty
         )
         .getOrElse(NodeSeq.Empty)
-    }<sfa:PostCode>
-        {address.postcode}
-      </sfa:PostCode>
-        <sfa:City>
-          {address.city.escapeSpecialCharacters}
-        </sfa:City>
+    }<sfa:PostCode>{
+      if address.postcode.trim.nonEmpty then { address.postcode }
+      else NodeSeq.Empty
+    }</sfa:PostCode>
+        <sfa:City>{address.city.escapeSpecialCharacters}</sfa:City>
       </sfa:AddressFix>
-      <sfa:AddressFree>
-        {address.addressFreeFormat.escapeSpecialCharacters}
-      </sfa:AddressFree>
+      <sfa:AddressFree>{
+      if address.addressFreeFormat.trim.nonEmpty then { address.addressFreeFormat.escapeSpecialCharacters }
+      else NodeSeq.Empty
+    }</sfa:AddressFree>
     </sfa:Address>.withPrefixRecursive(newPrefix = repId.getChildPrefix(false)).copy(prefix = repId.getChildPrefix(true))
 
   private def nonUkAddressToAddressFix(address: AddressNonUk, repId: ReportId): NodeSeq =
@@ -100,7 +104,10 @@ object XmlMarshaller {
       <sfa:CountryCode>{address.country}</sfa:CountryCode>
       <sfa:AddressFix>
         <sfa:Street>
-          {address.addressLine1.escapeSpecialCharacters}
+         {
+      if address.addressLine1.trim.nonEmpty then { address.addressLine1.escapeSpecialCharacters }
+      else NodeSeq.Empty
+    }
         </sfa:Street>{
       address.addressLine4
         .map(
@@ -367,7 +374,6 @@ object XmlMarshaller {
         accountTotalsToXml(account, reportId)
     )
     accountSpecifics
-    // wrapElement("ReportingGroup", reportId)(accountSpecifics)
   }
 
   def docSpecToXml(docSpec: DocSpec, reportId: ReportId): Elem = {

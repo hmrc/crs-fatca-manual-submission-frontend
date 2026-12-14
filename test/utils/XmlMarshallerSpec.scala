@@ -137,7 +137,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val taxIdToXml = PrivateMethod[NodeSeq](Symbol("taxIdToXml"))
         val reportId   = ReportId(FATCA, 2020, None, "fi12")
         val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
-        println(s"result looks like ${result.toString}")
         result.size mustEqual 2
         result.head.prefix mustEqual "sfa"
         result.last.label mustEqual "TIN"
@@ -572,7 +571,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       "must marshal a FatcaAccountHolder" in {
 
         val result = XmlMarshaller.toOrganisationPartyType(fatcaAh)
-        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "AccountHolder"
         (result \ "Organisation" \ "ResCountryCode").text.trim mustEqual "GB"
@@ -596,7 +594,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
-        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "Sponsor"
         (result \ "AcctHolderType") mustBe empty
@@ -617,7 +614,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
 
         val result = XmlMarshaller.toOrganisationPartyType(sponsor)
-        println(result)
         result.prefix mustEqual "ftc"
         result.label mustEqual "ReportingFI"
         (result \ "AcctHolderType") mustBe empty
@@ -661,7 +657,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       "CrsIndividualAccountHolder" in {
 
         val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
-        println(result)
         result.prefix mustEqual "crs"
         result.label mustEqual "AccountHolder"
         (result \ "AcctHolderType") mustBe empty
@@ -758,7 +753,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
         val result =
           wrapElement("ReportingGroup", repId.copy(regime = CRS))(XmlMarshaller.toAccountReport(crsAccount, repId.copy(regime = CRS))(crsAccountHolder ++ cp))
-        println(result.toString)
         result.prefix mustEqual "crs"
         result.label mustEqual "ReportingGroup"
         (result \ "AccountReport" \ "Payment").size mustEqual 3
@@ -858,22 +852,19 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
     "must creaate a CRS AccountHolder as EquityInterestType*, SelfCert, Organisation, AcctHolderType" in {
       val result = XmlMarshaller.toOrganisationPartyType(crsAccountHolder)
-      println(result)
       childLabels(result) mustEqual
         Seq("EquityInterestType", "EquityInterestType", "SelfCert", "Organisation", "AcctHolderType")
     }
 
     "must create a FATCA Account as Organisation, AcctHolderType" in {
       val result = XmlMarshaller.toOrganisationPartyType(fatcaAh)
-      println(result)
       childLabels(result) mustEqual Seq("Organisation", "AcctHolderType")
     }
 
     "must create a FATCA Substantial owner as Organisation" in {
       val result = XmlMarshaller.toOrganisationPartyType(orgSubstantialOwner)
-      println(result)
       childLabels(result) mustEqual Seq("Organisation")
-    } // orgSubstantialOwner
+    }
 
     "must create a CRS ReportingFI as ResCountryCode, Name, Address without the Organization wrapper" in {
       val reportingFi = ReportingFI(
@@ -884,7 +875,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       )
 
       val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
-      println(result)
       childLabels(result) mustEqual Seq("ResCountryCode", "IN", "Name", "Address")
       (result \ "Organisation") mustBe empty
     }
@@ -899,7 +889,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       )
 
       val result = XmlMarshaller.toOrganisationPartyType(reportingFi)
-      println(result)
       childLabels(result) mustEqual Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
     }
 
@@ -912,21 +901,18 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         filerCategory = DirectNonFinancial
       )
       val result = XmlMarshaller.toOrganisationPartyType(sponsor)
-      println(result)
       childLabels(result) mustEqual
         Seq("ResCountryCode", "TIN", "Name", "Address", "FilerCategory")
     }
 
     "must create a CRS individual AccountHolder as EquityInterestType*, SelfCert, Individual" in {
       val result = XmlMarshaller.toIndividualType(crsIndividualAccountHolder)
-      println(result)
       childLabels(result) mustEqual
         Seq("EquityInterestType", "SelfCert", "Individual")
     }
 
     "must create a SubstantialOwner as Individual" in {
       val result = XmlMarshaller.toIndividualType(substantialOwner)
-      println(result)
       childLabels(result) mustEqual Seq("Individual")
     }
 
@@ -940,7 +926,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
     "must create a ControllingPerson as Individual, CtrlgPersonType*, SelfCert" in {
       val result = XmlMarshaller.toIndividualType(controllingPerson)
-      println(result)
       childLabels(result) mustEqual
         Seq("Individual", "CtrlgPersonType", "SelfCert")
     }
@@ -967,7 +952,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       )
 
       val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
-      println(accountReport)
       childLabels(accountReport) mustEqual
         Seq("AccountNumber", "AccountHolder", "ControllingPerson", "AccountBalance", "Payment", "DDProcedure", "AccountType", "JointAccount")
     }
@@ -989,7 +973,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
       )
 
       val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
-      println(accountReport)
       childLabels(accountReport) mustEqual
         Seq("AccountNumber", "AccountClosed", "AccountHolder", "SubstantialOwner", "AccountBalance", "Payment")
     }
@@ -1078,7 +1061,6 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         )
       )
 
-      println(result)
       val accountReport = (result \ "AccountReport").head.asInstanceOf[Elem]
 
       childLabels(accountReport) mustEqual Seq("DocSpec", "AccountNumber", "AccountHolder", "AccountBalance", "DDProcedure", "AccountType")
@@ -1117,11 +1099,10 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
 
       result.prefix mustEqual "ftc"
       result.label mustEqual "ReportingGroup"
-      println(result)
       childLabels(result) mustEqual Seq("NilReport")
       result.child.collect {
         case child: Elem => child.prefix
-      }.toSeq mustEqual Seq("ftc")
+      } mustEqual Seq("ftc")
 
       (result \ "NilReport" \ "DocSpec" \ "DocTypeIndic").text mustEqual "FATCA1"
       (result \ "NilReport" \ "DocSpec" \ "DocRefId").text mustEqual "GB-2025-FI-0001"

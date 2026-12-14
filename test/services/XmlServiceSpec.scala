@@ -173,7 +173,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
       docTypeIndic = docTypeIndic,
       accountReports = accountReports
     )
-  "AeoiXmlService.createXml" - {
+  "XmlService.createXml" - {
 
     "crs" - {
       val crsXsdPath = "/xsd/crs/CrsXML_v3.0.xsd"
