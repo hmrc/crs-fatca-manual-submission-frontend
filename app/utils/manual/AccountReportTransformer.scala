@@ -36,7 +36,7 @@ import models.manual.cpso.IndividualOrOrganisation.Organisation as CpsoOrganisat
 import models.response.Address
 import models.viewModels.manual.cpso.ControllingOrSubstantialOwner
 import models.viewModels.{Account, AccountHolder}
-import models.{AddressModel, ReportId}
+import models.{AccountBalance, AddressModel, Currency, ReportId}
 import utils.manual.AddressMapping.toUkAddress
 
 sealed trait MappingError
@@ -114,7 +114,7 @@ object AccountReportTransformer {
       isClosed                 <- account.accountClosed.toRight(MissingField("Missing isClosed"))
       accountType              <- account.whatAccountType.toRight(MissingField("Missing accountType"))
       wasAccountOpen           <- account.wasAccountOpen.toRight(MissingField("Missing wasAccountOpen"))
-      whatWasTheAccountBalance <- account.whatWasTheAccountBalance.toRight(MissingField("Missing whatWasTheAccountBalance"))
+      whatWasTheAccountBalance <- crsWhatAccountBalanceOf(account)
       haveAccNumber            <- account.haveNumber.toRight(MissingField("Missing haveNumber"))
       accountIdentifier <-
         if (haveAccNumber) account.whatIsAccountNumber.toRight(MissingField("Missing whatIsAccountNumber"))
@@ -141,6 +141,19 @@ object AccountReportTransformer {
           .toList
       } else List.empty
     )
+
+  def crsWhatAccountBalanceOf(account: Account): Either[MappingError, AccountBalance] =
+    if (account.accountClosed.contains(true)) {
+      account.whatWasTheAccountCurrency match {
+        case None           => Left(MissingField("Missing whatWasTheAccountCurrency"))
+        case Some(currency) => Right(AccountBalance(currency, ""))
+      }
+    } else {
+      account.whatWasTheAccountBalance match {
+        case None             => Left(MissingField("Missing whatWasTheAccountBalance"))
+        case Some(accBalance) => Right(accBalance)
+      }
+    }
 
   private def toAccountHolder(accountHolder: AccountHolder, reportId: ReportId): Either[MappingError, Party] =
     accountHolder.individualOrOrganisation match {

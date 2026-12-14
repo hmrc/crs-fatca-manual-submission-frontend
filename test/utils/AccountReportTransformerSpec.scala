@@ -58,7 +58,7 @@ class AccountReportTransformerSpec extends SpecBase {
     taxIdentifierNumber = Some("12345")
   )
 
-  private def account(id: String = "49"): Account =
+  private def account(id: String = "49", accountClosed: Boolean = false): Account =
     Account(
       haveNumber = Some(true),
       numberType = Some(NumberType.Iban),
@@ -67,13 +67,14 @@ class AccountReportTransformerSpec extends SpecBase {
       accountId = AccountId(id),
       isUndocumentedAccount = Some(false),
       isDormantAccount = Some(false),
-      accountClosed = Some(false),
+      accountClosed = Some(accountClosed),
       havePayments = Some(true),
       wasAccountOpen = Some(WasAccountOpen.No),
       accountPayments = Some(
         Seq(AccountPayment(PaymentType.CRSInterest, Some(AccountPaymentsAmount(Currency("GBP", "Pound"), "10"))))
       ),
-      whatWasTheAccountBalance = Some(balance)
+      whatWasTheAccountBalance = Some(balance),
+      whatWasTheAccountCurrency = Some(Currency("GBP", "Sterling"))
     )
 
   private def individualHolder(selfCertification: Option[SelfCertification] = Some(SelfCertification.Yes)): AccountHolder =
@@ -146,6 +147,26 @@ class AccountReportTransformerSpec extends SpecBase {
         crsAccount.accountBalance mustBe balance
         crsAccount.howManyJointHolders mustBe None
         crsAccount.isClosed mustBe false
+        crsAccount.accountType mustBe WhatAccountType.Depository
+        crsAccount.payments mustBe List(
+          Payment(PaymentType.CRSInterest, AccountPaymentsAmount(Currency("GBP", "Pound"), "10"))
+        )
+      }
+
+      "must map a crs closed account to a CRSAccount" in {
+        val result = transform(account = account(accountClosed = true))
+          .getOrElse(fail("expected the account report to be mapped"))
+
+        result.account.isInstanceOf[CrsAccount] mustBe true
+        val crsAccount = result.account.asInstanceOf[CrsAccount]
+        crsAccount.numberType mustBe Some(NumberType.Iban)
+        crsAccount.accountIdentifier mustBe AccountNumber("GB33BUKB20201555555555")
+        crsAccount.isUndocumented mustBe false
+        crsAccount.isDormant mustBe false
+        crsAccount.wasOpenInRP mustBe WasAccountOpen.No
+        crsAccount.balance mustBe AccountBalance(Currency("GBP", "Sterling"), "0.00")
+        crsAccount.howManyJointHolders mustBe None
+        crsAccount.isClosed mustBe true
         crsAccount.accountType mustBe WhatAccountType.Depository
         crsAccount.payments mustBe List(
           Payment(PaymentType.CRSInterest, AccountPaymentsAmount(Currency("GBP", "Pound"), "10"))
