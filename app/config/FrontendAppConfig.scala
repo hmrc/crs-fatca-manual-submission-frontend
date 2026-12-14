@@ -63,7 +63,7 @@ class FrontendAppConfig @Inject() (configuration: Configuration, servicesConfig:
     registrationBaseUrl + configuration.get[String]("microservice.services.crs-fatca-registration.base-path")
 
   lazy val addressLookUpUrl: String =
-    configuration.get[Service]("microservice.services.address-lookup").baseUrl
+    configuration.get[Service]("microservice.services.address-lookup").baseUrl + "/lookup"
 
   val minSpinnerCounter: Int = configuration.get[Int]("min.spinner.counter")
   val maxSpinnerCounter: Int = configuration.get[Int]("max.spinner.counter")

@@ -42,6 +42,15 @@ import scala.concurrent.Future
 
 class UkPostCodeForAccountHolderControllerSpec extends SpecBase with MockitoSugar {
 
+  private def stubLookup(connector: AddressLookupConnector, addresses: Seq[AddressLookup]): Unit = {
+    when(connector.lookup[Any](any())(any())(any(), any())).thenAnswer {
+      (invocation: org.mockito.invocation.InvocationOnMock) =>
+        val read = invocation.getArgument[Iterator[AddressLookup] => Any](1)
+        Future.successful(read(addresses.iterator))
+    }
+    ()
+  }
+
   def onwardRoute = Call("GET", "/foo")
 
   val formProvider                     = new UkPostCodeForAccountHolderFormProvider()
@@ -136,7 +145,7 @@ class UkPostCodeForAccountHolderControllerSpec extends SpecBase with MockitoSuga
       val mockAddressLookup     = mock[AddressLookupConnector]
 
       when(mockSessionRepository.set(any())(any())) thenReturn Future.successful(())
-      when(mockAddressLookup.findByPostCode(any())(any(), any())).thenReturn(Future.successful(Seq(addressLookup)))
+      stubLookup(mockAddressLookup, Seq(addressLookup))
 
       val application =
         applicationBuilder(maybeUserAnswers = Some(userAnswers))
@@ -167,7 +176,7 @@ class UkPostCodeForAccountHolderControllerSpec extends SpecBase with MockitoSuga
       val mockAddressLookup     = mock[AddressLookupConnector]
 
       when(mockSessionRepository.set(any())(any())) thenReturn Future.successful(())
-      when(mockAddressLookup.findByPostCode(any())(any(), any())).thenReturn(Future.successful(Seq()))
+      stubLookup(mockAddressLookup, Seq())
 
       val application =
         applicationBuilder(maybeUserAnswers = Some(userAnswers))

@@ -16,158 +16,62 @@
 
 package controllers.manual.accountHolders
 
-import connectors.DatabaseConnector
 import controllers.actions.Actions
 import forms.manual.accountHolders.SelectAddressFormProvider
 import models.{Mode, ReportId}
 import navigation.ManualSubmissionNavigator
-import pages.manual.accountHolders.{AddressLookupForAccountHolderPage, SelectAddressPage}
-import play.api.Logging
+import pages.manual.accountHolders.{AddressLookupForAccountHolderPage, SelectAddressPage, UkPostCodeForAccountHolderPage}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import uk.gov.hmrc.govukfrontend.views.Aliases.Text
-import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.RadioItem
+import services.AddressPickerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.accountHolders.SelectAddressView
 
 import javax.inject.Inject
-import scala.concurrent.{ExecutionContext, Future}
 
 class SelectAddressController @Inject() (
   override val messagesApi: MessagesApi,
-  repository: DatabaseConnector,
+  addressPickerService: AddressPickerService,
   navigator: ManualSubmissionNavigator,
   actions: Actions,
   formProvider: SelectAddressFormProvider,
   val controllerComponents: MessagesControllerComponents,
   view: SelectAddressView
-)(implicit ec: ExecutionContext)
-    extends FrontendBaseController
-    with I18nSupport
-    with Logging {
-
-  val form = formProvider()
+) extends FrontendBaseController
+    with I18nSupport {
 
   def onPageLoad(mode: Mode): Action[AnyContent] =
-    actions.withReportIdRequiredAndAccountHolderIdRequiredAndAccountHolderNameRequired() {
+    actions.withReportIdRequiredAndAccountHolderIdRequiredAndAccountHolderNameRequired().async {
       implicit request =>
+        implicit val reportId: ReportId = request.reportId
+        val selected                    = SelectAddressPage(request.accountHolderId, reportId)
 
-        val reportId: ReportId = request.reportId
-
-        request.userAnswers
-          .get(AddressLookupForAccountHolderPage(request.accountHolderId, reportId))
-          .map {
-            addresses =>
-              val preparedForm =
-                request.userAnswers.get(SelectAddressPage(request.accountHolderId, reportId)) match {
-                  case None =>
-                    form
-
-                  case Some(savedAddress) =>
-                    addresses.find(_.toAddress.contains(savedAddress)) match {
-                      case Some(matched) => form.fill(matched.format)
-                      case None          => form
-                    }
-                }
-
-              val options: Seq[RadioItem] =
-                addresses.map(
-                  address =>
-                    RadioItem(
-                      content = Text(address.formatRadios),
-                      value = Some(address.format)
-                    )
-                )
-
-              Ok(
-                view(
-                  preparedForm,
-                  mode,
-                  request.accountHolderName,
-                  options
-                )
-              )
-          }
-          .getOrElse {
-            logger.error(
-              s"Unable to find addresses for account holder id ${request.accountHolderId}"
-            )
-            Redirect(
-              controllers.routes.JourneyRecoveryController.onPageLoad().url
-            )
-          }
+        addressPickerService.show(
+          request.userAnswers,
+          UkPostCodeForAccountHolderPage(request.accountHolderId, reportId),
+          AddressLookupForAccountHolderPage(request.accountHolderId, reportId),
+          selected,
+          formProvider()
+        )(
+          (boundForm, options) => view(boundForm, mode, request.accountHolderName, options)
+        )
     }
 
   def onSubmit(mode: Mode): Action[AnyContent] =
     actions.withReportIdRequiredAndAccountHolderIdRequiredAndAccountHolderNameRequired().async {
       implicit request =>
-
         implicit val reportId: ReportId = request.reportId
+        val selected                    = SelectAddressPage(request.accountHolderId, reportId)
 
-        request.userAnswers
-          .get(AddressLookupForAccountHolderPage(request.accountHolderId, reportId))
-          .map {
-            addresses =>
-              val options: Seq[RadioItem] =
-                addresses.map(
-                  address =>
-                    RadioItem(
-                      content = Text(address.formatRadios),
-                      value = Some(address.format)
-                    )
-                )
-
-              form
-                .bindFromRequest()
-                .fold(
-                  formWithErrors =>
-                    Future.successful(
-                      BadRequest(
-                        view(
-                          formWithErrors,
-                          mode,
-                          request.accountHolderName,
-                          options
-                        )
-                      )
-                    ),
-                  selectedValue =>
-                    addresses.find(_.format == selectedValue).flatMap(_.toAddress) match {
-                      case None =>
-                        Future.successful(
-                          Redirect(
-                            controllers.routes.JourneyRecoveryController.onPageLoad().url
-                          )
-                        )
-
-                      case Some(address) =>
-                        for {
-                          updatedAnswers <- Future.fromTry(
-                            request.userAnswers.setWithReportId(
-                              SelectAddressPage(request.accountHolderId, reportId),
-                              address
-                            )
-                          )
-                          _ <- repository.set(updatedAnswers)
-                        } yield Redirect(
-                          navigator.nextPage(
-                            SelectAddressPage(request.accountHolderId, reportId),
-                            mode,
-                            updatedAnswers
-                          )
-                        )
-                    }
-                )
-          }
-          .getOrElse {
-            logger.error(
-              s"Unable to find addresses for account holder id ${request.accountHolderId}"
-            )
-            Future.successful(
-              Redirect(
-                controllers.routes.JourneyRecoveryController.onPageLoad().url
-              )
-            )
-          }
+        addressPickerService.submit(
+          request.userAnswers,
+          UkPostCodeForAccountHolderPage(request.accountHolderId, reportId),
+          AddressLookupForAccountHolderPage(request.accountHolderId, reportId),
+          selected,
+          formProvider().bindFromRequest()
+        )(
+          (boundForm, options) => view(boundForm, mode, request.accountHolderName, options),
+          answers => navigator.nextPage(selected, mode, answers)
+        )
     }
 }
