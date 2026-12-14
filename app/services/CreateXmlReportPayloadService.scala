@@ -25,7 +25,6 @@ import models.manual.xml.{
   AccountReportsEmpty,
   AccountReportsMissingInformation,
   CreateXmlReportPayload,
-  MissingReportType,
   MissingReportingFI,
   MissingSponsor,
   XmlReportPayloadError,
@@ -33,7 +32,6 @@ import models.manual.xml.{
 }
 import models.response.FIDetail
 import models.{DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
-import pages.manual.reportdetails.TypeOfReportPage
 import pages.manual.sponsor.HaveSponsorPage
 import utils.manual.MissingField
 

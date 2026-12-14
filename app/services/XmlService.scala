@@ -26,7 +26,6 @@ import utils.DocRefIdGenerator
 import utils.manual.{AeoiXmlWrapper, MessageSpecXml, XmlMarshaller}
 
 import java.time.{Clock, Instant}
-import java.util.UUID
 import scala.xml.*
 
 class XmlService @Inject() (clock: Clock) {
