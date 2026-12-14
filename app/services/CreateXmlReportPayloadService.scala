@@ -21,17 +21,9 @@ import models.SubmissionsConstants.CRS
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation, NilReport as XmlNilReport}
-import models.manual.xml.{
-  AccountReportsEmpty,
-  AccountReportsMissingInformation,
-  CreateXmlReportPayload,
-  MissingReportingFI,
-  MissingSponsor,
-  XmlReportPayloadError,
-  XmlReportType
-}
+import models.manual.xml.{AccountReportsEmpty, AccountReportsMissingInformation, CreateXmlReportPayload, MissingReportingFI, MissingSponsor, XmlReportPayloadError, XmlReportType}
 import models.response.FIDetail
-import models.{DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
+import models.{CRSMessageTypeIndic, DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
 import pages.manual.sponsor.HaveSponsorPage
 import utils.manual.MissingField
 
@@ -53,7 +45,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
         (xmlRegime, xmlReportType) match {
           case (XML_CRS, XmlNilReport) =>
             Right(
-              CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some("CRS703"))
+              CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some(CRSMessageTypeIndic.CRS703.xmlValue))
             )
           case (XML_CRS, NewInformation) =>
             accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
@@ -72,7 +64,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                           accountReports = reports,
                           reportFi = Some(reportingFi),
                           sponsor = None,
-                          messageTypeIndic = Some("CRS701"),
+                          messageTypeIndic = Some(CRSMessageTypeIndic.CRS701.xmlValue),
                           docTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
                         )
                       )
