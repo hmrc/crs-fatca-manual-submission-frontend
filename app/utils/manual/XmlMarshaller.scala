@@ -111,7 +111,11 @@ object XmlMarshaller {
         </sfa:Street>{
       address.addressLine4
         .map(
-          reg => <sfa:DistrictName>{reg.escapeSpecialCharacters}</sfa:DistrictName>
+          reg =>
+            if (reg.trim.nonEmpty) {
+              <sfa:DistrictName>{reg.escapeSpecialCharacters}</sfa:DistrictName>
+            } else
+              NodeSeq.Empty
         )
         .getOrElse(NodeSeq.Empty)
     }{
