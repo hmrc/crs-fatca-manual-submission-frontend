@@ -16,7 +16,6 @@
 
 package controllers.manual.sponsor
 
-import connectors.{AddressLookupConnector, DatabaseConnector}
 import controllers.actions.*
 import forms.manual.sponsor.UKPostcodeFormProvider
 import models.{Mode, ReportId}
@@ -25,6 +24,7 @@ import pages.manual.sponsor.{AddressLookupPage, UKPostcodePage}
 import play.api.data.{Form, FormError}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import services.AddressPickerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.sponsor.UKPostcodeView
 
@@ -33,11 +33,10 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class UKPostcodeController @Inject() (
   override val messagesApi: MessagesApi,
-  repository: DatabaseConnector,
+  addressPickerService: AddressPickerService,
   navigator: ManualSubmissionNavigator,
   actions: Actions,
   formProvider: UKPostcodeFormProvider,
-  addressLookupConnector: AddressLookupConnector,
   val controllerComponents: MessagesControllerComponents,
   view: UKPostcodeView
 )(implicit ec: ExecutionContext)
@@ -48,7 +47,6 @@ class UKPostcodeController @Inject() (
 
   def onPageLoad(mode: Mode): Action[AnyContent] = actions.withReportIdRequiredAndSponsorNameRequired() {
     implicit request =>
-
       implicit val reportId: ReportId = request.reportId
 
       val preparedForm = request.userAnswers.get(UKPostcodePage()) match {
@@ -61,24 +59,19 @@ class UKPostcodeController @Inject() (
 
   def onSubmit(mode: Mode): Action[AnyContent] = actions.withReportIdRequiredAndSponsorNameRequired().async {
     implicit request =>
-
       implicit val reportId: ReportId = request.reportId
       val formReturned                = form.bindFromRequest()
-      formReturned
-        .fold(
-          formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, request.sponsorName))),
-          postcode =>
-            addressLookupConnector.findByPostCode(postcode.toUpperCase).flatMap {
-              case Nil =>
-                val formError = formReturned.withError(FormError("value", List("uKPostcode.error.notfound")))
-                Future.successful(BadRequest(view(formError, mode, request.sponsorName)))
-              case address =>
-                for {
-                  uaWithUKPostcode    <- Future.fromTry(request.userAnswers.setWithReportId(UKPostcodePage(), postcode))
-                  uaWithAddressLookup <- Future.fromTry(uaWithUKPostcode.setWithReportId(AddressLookupPage(), address))
-                  _                   <- repository.set(uaWithAddressLookup)
-                } yield Redirect(navigator.nextPage(UKPostcodePage(), mode, uaWithAddressLookup))
-            }
-        )
+
+      formReturned.fold(
+        formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, request.sponsorName))),
+        postcode =>
+          val page = UKPostcodePage()
+          addressPickerService.savePostcode(request.userAnswers, page, AddressLookupPage(), postcode).map {
+            case Some(answers) => Redirect(navigator.nextPage(page, mode, answers))
+            case None =>
+              val formError = formReturned.withError(FormError("value", List("uKPostcode.error.notfound")))
+              BadRequest(view(formError, mode, request.sponsorName))
+          }
+      )
   }
 }

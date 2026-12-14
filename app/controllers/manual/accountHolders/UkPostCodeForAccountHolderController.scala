@@ -16,7 +16,6 @@
 
 package controllers.manual.accountHolders
 
-import connectors.{AddressLookupConnector, DatabaseConnector}
 import controllers.actions.Actions
 import forms.manual.accountHolders.UkPostCodeForAccountHolderFormProvider
 import models.{Mode, ReportId}
@@ -25,6 +24,7 @@ import pages.manual.accountHolders.*
 import play.api.data.FormError
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import services.AddressPickerService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.accountHolders.UkPostCodeForAccountHolderView
 
@@ -33,13 +33,12 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class UkPostCodeForAccountHolderController @Inject() (
   override val messagesApi: MessagesApi,
-  repository: DatabaseConnector,
+  addressPickerService: AddressPickerService,
   navigator: ManualSubmissionNavigator,
   actions: Actions,
   formProvider: UkPostCodeForAccountHolderFormProvider,
   val controllerComponents: MessagesControllerComponents,
-  view: UkPostCodeForAccountHolderView,
-  addressLookupConnector: AddressLookupConnector
+  view: UkPostCodeForAccountHolderView
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport {
@@ -49,7 +48,6 @@ class UkPostCodeForAccountHolderController @Inject() (
   def onPageLoad(mode: Mode): Action[AnyContent] =
     actions.withReportIdRequiredAndAccountHolderIdRequiredAndAccountHolderNameRequired() {
       implicit request =>
-
         implicit val reportId: ReportId = request.reportId
 
         val preparedForm =
@@ -65,55 +63,16 @@ class UkPostCodeForAccountHolderController @Inject() (
       implicit request =>
         implicit val reportId: ReportId = request.reportId
         val formReturned                = form.bindFromRequest()
+
         formReturned.fold(
-          formWithErrors =>
-            Future.successful(
-              BadRequest(view(formWithErrors, mode, request.accountHolderName))
-            ),
+          formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, request.accountHolderName))),
           postcode =>
-            addressLookupConnector.findByPostCode(postcode.toUpperCase).flatMap {
-              case Nil =>
-                val formError =
-                  formReturned.withError(
-                    FormError(
-                      "value",
-                      List("uKPostcode.error.notfound")
-                    )
-                  )
-
-                Future.successful(BadRequest(view(formError, mode, request.accountHolderName)))
-
-              case address =>
-                for {
-                  updatedAnswers <- Future.fromTry(
-                    request.userAnswers.setWithReportId(
-                      UkPostCodeForAccountHolderPage(
-                        request.accountHolderId,
-                        reportId
-                      ),
-                      postcode
-                    )
-                  )
-                  uaWithAddressLookup <- Future.fromTry(
-                    updatedAnswers.setWithReportId(
-                      AddressLookupForAccountHolderPage(
-                        request.accountHolderId,
-                        reportId
-                      ),
-                      address
-                    )
-                  )
-                  _ <- repository.set(uaWithAddressLookup)
-                } yield Redirect(
-                  navigator.nextPage(
-                    UkPostCodeForAccountHolderPage(
-                      request.accountHolderId,
-                      reportId
-                    ),
-                    mode,
-                    uaWithAddressLookup
-                  )
-                )
+            val page = UkPostCodeForAccountHolderPage(request.accountHolderId, reportId)
+            addressPickerService.savePostcode(request.userAnswers, page, AddressLookupForAccountHolderPage(request.accountHolderId, reportId), postcode).map {
+              case Some(answers) => Redirect(navigator.nextPage(page, mode, answers))
+              case None =>
+                val formError = formReturned.withError(FormError("value", List("uKPostcode.error.notfound")))
+                BadRequest(view(formError, mode, request.accountHolderName))
             }
         )
     }
