@@ -65,10 +65,10 @@ class SendYourReportController @Inject() (
               _         <- repository.set(updatedUA)
             } yield Redirect(controllers.routes.UnderConstructionController.onPageLoad())
         }
-        .recoverWith {
+        .recover {
           case _ =>
-            logger.error("Submission failed")
-            Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
+            logger.error(s"Submission failed for Report $reportId")
+            InternalServerError
         }
   }
 

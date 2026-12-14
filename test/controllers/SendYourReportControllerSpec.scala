@@ -172,12 +172,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
           val result = route(application, request).value
 
-          status(result) mustEqual SEE_OTHER
-
-          redirectLocation(result).value mustEqual
-            controllers.routes.JourneyRecoveryController
-              .onPageLoad()
-              .url
+          status(result) mustEqual INTERNAL_SERVER_ERROR
 
           verify(mockService).submit(any[UserAnswers], any[ReportId], any[String])(using any(), any())
 

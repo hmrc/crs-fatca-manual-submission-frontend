@@ -33,7 +33,6 @@ e.preventDefault();
             });
         }
     };
-    console.log("submit triggered")
     sendYourReport(sendYourReportForm)
 }
 
