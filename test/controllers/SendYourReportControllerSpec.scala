@@ -18,6 +18,8 @@ package controllers
 
 import base.SpecBase
 import connectors.DatabaseConnector
+import models.SubmissionsConstants.CRS
+import models.TypeOfReport.NilReport
 import models.manual.ConversationId
 import models.{ReportId, UserAnswers}
 import org.mockito.ArgumentMatchersSugar.{any, argThat}
@@ -51,6 +53,8 @@ class SendYourReportControllerSpec extends SpecBase {
 
     val conversationId = "test-conversation-id"
 
+    val isNilReport = false
+
     "onPageLoad" - {
 
       "must return OK and the correct view for a GET" in {
@@ -65,7 +69,29 @@ class SendYourReportControllerSpec extends SpecBase {
           val view = application.injector.instanceOf[SendYourReportView]
 
           status(result) mustEqual OK
-          contentAsString(result) mustEqual view()(request, messages(application)).toString
+          contentAsString(result) mustEqual view(isNilReport)(request, messages(application)).toString
+        }
+      }
+
+      "must return OK and the correct view for a GET - NilReport" in {
+
+        implicit val reportId = ReportId(CRS, 2025, None, "TestfiID", NilReport)
+
+        val ua = emptyUserAnswers.withPage(ReportIdPage, reportId)
+
+        when(mockSessionRepository.get(any())).thenReturn(Future.successful(Some(emptyUserAnswers.withPage(ReportIdPage, reportId))))
+
+        val application = applicationBuilder(maybeUserAnswers = Some(ua)).build()
+
+        running(application) {
+          val request = FakeRequest(GET, controllers.manual.routes.SendYourReportController.onPageLoad().url)
+
+          val result = route(application, request).value
+
+          val view = application.injector.instanceOf[SendYourReportView]
+
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual view(true)(request, messages(application)).toString
         }
       }
 
