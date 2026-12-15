@@ -64,6 +64,20 @@ final case class UserAnswers(
     }
   }
 
+  def removeReport[A](reportId: ReportId): Try[UserAnswers] =
+    val jsPath = JsPath \ reportId.mongoKey
+    val updatedData = data.removeObject(jsPath) match {
+      case JsSuccess(jsValue, _) =>
+        Success(jsValue)
+      case JsError(_) =>
+        Success(data)
+    }
+
+    updatedData.map {
+      d =>
+        copy(data = d)
+    }
+
   def remove[A](page: Settable[A]): Try[UserAnswers] = {
 
     val updatedData = data.removeObject(page.path) match {
