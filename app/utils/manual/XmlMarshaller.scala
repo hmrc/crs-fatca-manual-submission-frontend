@@ -310,7 +310,7 @@ object XmlMarshaller {
         <ftc:AccountBalance currCode={fatcaAccount.balance.currency.code}>{fatcaAccount.balance.amount}</ftc:AccountBalance>
     }
 
-  private def getCrsAccountNumber(account: CrsAccount, reportId: ReportId): NodeSeq = {
+  private def getCrsAccountNumber(account: CrsAccount): NodeSeq = {
     val accountNumber = account.numberType
       .map(
         numType =>
@@ -325,17 +325,17 @@ object XmlMarshaller {
     accountNumber
   }
 
-  private def getFatcaAccountNumber(ac: FatcaAccount, reportId: ReportId): NodeSeq =
+  private def getFatcaAccountNumber(ac: FatcaAccount): NodeSeq =
     ac.numberType
       .map(
         numType => <ftc:AccountNumber AcctNumberType={numType.xmlValue}>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>
       )
       .getOrElse(<ftc:AccountNumber>{ac.accountNumber.escapeSpecialCharacters}</ftc:AccountNumber>) ++ <ftc:AccountClosed>{ac.isClosed}</ftc:AccountClosed>
 
-  private def accountNumberToXml(account: AccountType, reportId: ReportId): NodeSeq =
+  private def accountNumberToXml(account: AccountType): NodeSeq =
     account match {
-      case crsAccount: CrsAccount     => getCrsAccountNumber(crsAccount, reportId)
-      case fatcaAccount: FatcaAccount => getFatcaAccountNumber(fatcaAccount, reportId)
+      case crsAccount: CrsAccount     => getCrsAccountNumber(crsAccount)
+      case fatcaAccount: FatcaAccount => getFatcaAccountNumber(fatcaAccount)
     }
 
   // Everything that follows the account holders
@@ -373,7 +373,7 @@ object XmlMarshaller {
       reportId
     )(
       docSpec.map(docSpecToXml(_, reportId)).getOrElse(NodeSeq.Empty) ++
-        accountNumberToXml(account, reportId) ++
+        accountNumberToXml(account) ++
         accountHolderAndMaybeSoCp ++
         accountTotalsToXml(account, reportId)
     )
