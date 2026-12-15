@@ -19,11 +19,10 @@ package services
 import com.google.inject.Inject
 import connectors.SubmissionConnector
 import models.ServiceErrors.Downstream_Error
-import models.TypeOfReport.{Information, NilReport}
 import models.manual.ConversationId
-import models.manual.xml.XmlProcessingError
-import models.requests.MessageType.{CRS, FATCA}
+import models.manual.xml.{XmlProcessingError, XmlRegime, XmlReportType}
 import models.requests.*
+import models.requests.MessageType.{CRS, FATCA}
 import models.{ReportId, SubmissionsConstants, UserAnswers}
 import play.api.Logging
 import uk.gov.hmrc.http.HeaderCarrier
@@ -44,21 +43,21 @@ class SubmissionService @Inject() (submissionConnector: SubmissionConnector,
     viewFIService.getFIDetail(subscriptionId, fiId).flatMap {
       fiDetail =>
         (for {
-          payload    <- createXmlReportPayloadService.createXmlReportPayload(messageRefId.value, userAnswers, fiDetail, reportId)
-          xmlPayLoad <- xmlService.createXml(payload, reportId)
-        } yield xmlPayLoad) match {
+          payload <- createXmlReportPayloadService.createXmlReportPayload(messageRefId.value, userAnswers, fiDetail, reportId)
+          xml     <- xmlService.createXml(payload, reportId)
+        } yield (payload, xml)) match {
           case Left(error) =>
             logger.error(error.message)
             Future.failed(XmlProcessingError(error.message))
-          case Right(xmlElems) =>
+          case Right((payload, xml)) =>
             val submissionRequest = SubmissionRequest(
               messageRefId = messageRefId,
               reportingEntityName = Some(fiDetail.FIName),
               reportingPeriod = LocalDate.of(reportId.reportingYear, 12, 31),
               messageType = messageTypeOf(reportId),
-              reportType = reportTypeOf(reportId),
+              reportType = reportTypeOf(payload.xmlRegime, payload.reportType),
               sendingCompanyIn = reportId.fiId,
-              payload = xmlElems.toString
+              payload = xml.toString
             )
             submissionConnector
               .submit(submissionRequest)
@@ -75,16 +74,11 @@ class SubmissionService @Inject() (submissionConnector: SubmissionConnector,
   private def messageTypeOf(reportId: ReportId): MessageType =
     if reportId.regime == SubmissionsConstants.CRS then CRS else FATCA
 
-  private def reportTypeOf(reportId: ReportId): ReportType =
-    if (reportId.regime == SubmissionsConstants.CRS) {
-      reportId.reportType match {
-        case Information => CRSReportType.NewInformation
-        case NilReport   => CRSReportType.NilReport
-      }
-    } else {
-      reportId.reportType match {
-        case Information => FATCAReportType.NewInformation
-        case NilReport   => FATCAReportType.NilReport
-      }
+  private def reportTypeOf(regime: XmlRegime, reportType: XmlReportType): ReportType =
+    (regime, reportType) match {
+      case (XmlRegime.XML_CRS, XmlReportType.NewInformation)   => CRSReportType.NewInformation
+      case (XmlRegime.XML_CRS, XmlReportType.NilReport)        => CRSReportType.NilReport
+      case (XmlRegime.XML_FATCA, XmlReportType.NewInformation) => FATCAReportType.NewInformation
+      case (XmlRegime.XML_FATCA, XmlReportType.NilReport)      => FATCAReportType.NilReport
     }
 }

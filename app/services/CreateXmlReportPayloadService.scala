@@ -21,15 +21,7 @@ import models.SubmissionsConstants.CRS
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation, NilReport as XmlNilReport}
-import models.manual.xml.{
-  AccountReportsEmpty,
-  AccountReportsMissingInformation,
-  CreateXmlReportPayload,
-  MissingReportingFI,
-  MissingSponsor,
-  XmlReportPayloadError,
-  XmlReportType
-}
+import models.manual.xml.*
 import models.response.FIDetail
 import models.{DocTypeIndic, ReportId, SubmissionsConstants, TypeOfReport, UserAnswers}
 import pages.manual.sponsor.HaveSponsorPage
@@ -146,9 +138,10 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
     )
   }
 
-  private def reportTypeOf(reportType: TypeOfReport): Either[XmlReportPayloadError, XmlReportType] =
+  private def reportTypeOf(reportType: Option[TypeOfReport]): Either[XmlReportPayloadError, XmlReportType] =
     reportType match {
-      case Information => Right(NewInformation)
-      case NilReport   => Right(XmlNilReport)
+      case Some(Information) => Right(NewInformation)
+      case Some(NilReport)   => Right(XmlNilReport)
+      case _                 => Left(MissingReportType())
     }
 }

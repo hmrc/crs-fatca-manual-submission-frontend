@@ -20,7 +20,9 @@ import base.SpecBase
 import connectors.SubmissionConnector
 import models.ServiceErrors.{Downstream_Error, NoFiDetailFound}
 import models.TypeOfReport
+import models.TypeOfReport.Information
 import models.manual.ConversationId
+import models.manual.xml.XmlRegime.XML_FATCA
 import models.manual.xml.{CreateXmlReportPayload, MissingReportingFI, XmlProcessingError, XmlRegime, XmlReportType}
 import models.requests.{CRSReportType, FATCAReportType, MessageType, SubmissionRequest}
 import models.response.{AddressDetails, FIDetail, SubmissionResponse}
@@ -81,9 +83,9 @@ class SubmissionServiceSpec extends SpecBase {
   private val conversationId     = ConversationId("conversation-id")
   private val submissionResponse = SubmissionResponse(conversationId)
 
-  private val nilReportId      = reportId.copy(reportType = TypeOfReport.NilReport)
+  private val nilReportId      = reportId.copy(reportType = Some(TypeOfReport.NilReport))
   private val fatcaReportId    = reportId.copy(regime = models.SubmissionsConstants.FATCA)
-  private val fatcaNilReportId = fatcaReportId.copy(reportType = TypeOfReport.NilReport)
+  private val fatcaNilReportId = fatcaReportId.copy(reportType = Some(TypeOfReport.NilReport))
 
   private def stubSuccessfulBuild(): Unit = {
     when(mockViewFIService.getFIDetail(any(), any())(using any())).thenReturn(Future.successful(fiDetail))
@@ -148,24 +150,63 @@ class SubmissionServiceSpec extends SpecBase {
     }
 
     "must submit a CRS nil report as CRS / NilReport" in {
-      val request = submittedRequest(nilReportId)
+      when(mockViewFIService.getFIDetail(any(), any())(using any())).thenReturn(Future.successful(fiDetail))
+      when(mockCreateXmlReportPayloadService.createXmlReportPayload(any(), any(), any(), any()))
+        .thenReturn(Right(payload.copy(reportType = XmlReportType.NilReport)))
+      when(mockXmlService.createXml(any(), any())).thenReturn(Right(xml))
+      when(mockSubmissionConnector.submit(any())(using any())).thenReturn(Future.successful(submissionResponse))
 
-      request.messageType mustBe MessageType.CRS
-      request.reportType mustBe CRSReportType.NilReport
+      val request = ArgumentCaptor.forClass(classOf[SubmissionRequest])
+
+      service.submit(emptyUserAnswers, nilReportId, subscriptionId).futureValue
+
+      verify(mockSubmissionConnector).submit(request.capture())(using any())
+      val verifier = request.getValue
+
+      verifier.messageType mustBe MessageType.CRS
+      verifier.reportType mustBe CRSReportType.NilReport
     }
 
     "must submit a FATCA new information report as FATCA / NewInformation" in {
-      val request = submittedRequest(fatcaReportId)
+      // val request = submittedRequest(fatcaReportId.copy(reportType = Some(Information)))
 
-      request.messageType mustBe MessageType.FATCA
-      request.reportType mustBe FATCAReportType.NewInformation
+      // request.messageType mustBe MessageType.FATCA
+      // request.reportType mustBe FATCAReportType.NewInformation
+
+      when(mockViewFIService.getFIDetail(any(), any())(using any())).thenReturn(Future.successful(fiDetail))
+      when(mockCreateXmlReportPayloadService.createXmlReportPayload(any(), any(), any(), any()))
+        .thenReturn(Right(payload.copy(reportType = XmlReportType.NewInformation, xmlRegime = XML_FATCA)))
+      when(mockXmlService.createXml(any(), any())).thenReturn(Right(xml))
+      when(mockSubmissionConnector.submit(any())(using any())).thenReturn(Future.successful(submissionResponse))
+
+      val request = ArgumentCaptor.forClass(classOf[SubmissionRequest])
+
+      service.submit(emptyUserAnswers, fatcaReportId.copy(reportType = Some(Information)), subscriptionId).futureValue
+
+      verify(mockSubmissionConnector).submit(request.capture())(using any())
+      val verifier = request.getValue
+
+      verifier.messageType mustBe MessageType.FATCA
+      verifier.reportType mustBe FATCAReportType.NewInformation
     }
 
     "must submit a FATCA nil report as FATCA / NilReport" in {
-      val request = submittedRequest(fatcaNilReportId)
 
-      request.messageType mustBe MessageType.FATCA
-      request.reportType mustBe FATCAReportType.NilReport
+      when(mockViewFIService.getFIDetail(any(), any())(using any())).thenReturn(Future.successful(fiDetail))
+      when(mockCreateXmlReportPayloadService.createXmlReportPayload(any(), any(), any(), any()))
+        .thenReturn(Right(payload.copy(reportType = XmlReportType.NilReport, xmlRegime = XML_FATCA)))
+      when(mockXmlService.createXml(any(), any())).thenReturn(Right(xml))
+      when(mockSubmissionConnector.submit(any())(using any())).thenReturn(Future.successful(submissionResponse))
+
+      val request = ArgumentCaptor.forClass(classOf[SubmissionRequest])
+
+      service.submit(emptyUserAnswers, fatcaNilReportId, subscriptionId).futureValue
+
+      verify(mockSubmissionConnector).submit(request.capture())(using any())
+      val verifier = request.getValue
+
+      verifier.messageType mustBe MessageType.FATCA
+      verifier.reportType mustBe FATCAReportType.NilReport
     }
 
     "must use one message reference id for the payload and the submission request" in {

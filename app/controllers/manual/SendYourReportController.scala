@@ -47,7 +47,7 @@ class SendYourReportController @Inject() (
 
   def onPageLoad: Action[AnyContent] = actions.withReportIdRequired() {
     implicit request =>
-      val isNilReport = request.reportId.reportType == TypeOfReport.NilReport
+      val isNilReport = request.reportId.reportType == Some(TypeOfReport.NilReport)
       Ok(view(isNilReport))
   }
 

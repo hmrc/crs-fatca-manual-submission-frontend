@@ -75,7 +75,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
       "must return OK and the correct view for a GET - NilReport" in {
 
-        implicit val reportId = ReportId(CRS, 2025, None, "TestfiID", NilReport)
+        implicit val reportId = ReportId(CRS, 2025, None, "TestfiID", Some(NilReport))
 
         val ua = emptyUserAnswers.withPage(ReportIdPage, reportId)
 
