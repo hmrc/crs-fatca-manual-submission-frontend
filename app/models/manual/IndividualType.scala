@@ -98,7 +98,7 @@ object IndividualType {
     address: AddressModel,
     residency: Seq[TaxResidentInformation],
     reportId: ReportId,
-    cpTypes: Seq[ControllingPersonType], // seq
+    cpTypes: Seq[ControllingPersonType],
     selfCert: CpsoSelfCertification
   ) extends IndividualType {
     val xmlElementName: String       = "ControllingPerson"

@@ -31,7 +31,7 @@ import models.manual.xml.{
   XmlReportType
 }
 import models.response.FIDetail
-import models.{CRSMessageTypeIndic, DocTypeIndic, ReportId, TypeOfReport, UserAnswers}
+import models.{DocTypeIndic, ReportId, SubmissionsConstants, TypeOfReport, UserAnswers}
 import pages.manual.sponsor.HaveSponsorPage
 import utils.manual.MissingField
 
@@ -53,7 +53,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
         (xmlRegime, xmlReportType) match {
           case (XML_CRS, XmlNilReport) =>
             Right(
-              CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some(CRSMessageTypeIndic.CRS703.xmlValue))
+              CreateXmlReportPayload(messageRefId, xmlRegime, xmlReportType, reportId, messageTypeIndic = Some(SubmissionsConstants.CRS703.value))
             )
           case (XML_CRS, NewInformation) =>
             accountReportTransformerService.getTransformedAccountReports(userAnswers, reportId) match {
@@ -72,7 +72,7 @@ class CreateXmlReportPayloadService @Inject() (sponsorService: SponsorService,
                           accountReports = reports,
                           reportFi = Some(reportingFi),
                           sponsor = None,
-                          messageTypeIndic = Some(CRSMessageTypeIndic.CRS701.xmlValue),
+                          messageTypeIndic = Some(SubmissionsConstants.CRS701.value),
                           docTypeIndic = Some(DocTypeIndic.CRS_NEW_INFORMATION.xmlValue)
                         )
                       )

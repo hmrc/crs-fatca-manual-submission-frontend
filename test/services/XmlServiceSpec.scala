@@ -171,14 +171,15 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
       reportFi = reportFi,
       sponsor = sponsor,
       docTypeIndic = docTypeIndic,
-      accountReports = accountReports
+      accountReports = accountReports,
+      messageTypeIndic = messageTypeIndic
     )
   "XmlService.createXml" - {
 
     "crs" - {
       val crsXsdPath = "/xsd/crs/CrsXML_v3.0.xsd"
       "must create a nil report with messagespac without a body" in {
-        val payload = createPayLoad(reportId = reportId, xmlReportType = NilReport, xmlRegime = XML_CRS)
+        val payload = createPayLoad(reportId = reportId, xmlReportType = NilReport, xmlRegime = XML_CRS, messageTypeIndic = Some("CRS703"))
         val xml = xmlService.createXml(payload, reportId) match {
           case Right(value) => value
           case Left(error)  => fail(s"XML creation failed: $error")
@@ -231,11 +232,13 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
             individualCpsos = Seq(controllingPerson)
           )
         )
-        val payload = createPayLoad(reportId = reportId,
-                                    xmlReportType = NewInformation,
-                                    xmlRegime = XML_CRS,
-                                    reportFi = Some(reportingFi()),
-                                    accountReports = accountReports
+        val payload = createPayLoad(
+          reportId = reportId,
+          xmlReportType = NewInformation,
+          xmlRegime = XML_CRS,
+          reportFi = Some(reportingFi()),
+          accountReports = accountReports,
+          messageTypeIndic = Some("CRS701")
         )
 
         val xml = xmlService.createXml(payload, reportId) match {
@@ -327,11 +330,13 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
             individualCpsos = Seq(controllingPerson)
           )
         )
-        val payload = createPayLoad(reportId = reportId,
-                                    xmlReportType = NewInformation,
-                                    xmlRegime = XML_CRS,
-                                    reportFi = Some(reportingFi()),
-                                    accountReports = accountReports
+        val payload = createPayLoad(
+          reportId = reportId,
+          xmlReportType = NewInformation,
+          xmlRegime = XML_CRS,
+          reportFi = Some(reportingFi()),
+          accountReports = accountReports,
+          messageTypeIndic = Some("CRS701")
         )
 
         val xml = xmlService.createXml(payload, reportId) match {

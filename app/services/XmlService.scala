@@ -18,7 +18,7 @@ package services
 
 import jakarta.inject.Inject
 import models.SubmissionsConstants.CRS
-import models.{CRSMessageTypeIndic, DocSpec, DocTypeIndic, ReportId}
+import models.{DocSpec, DocTypeIndic, ReportId, SubmissionsConstants}
 import models.manual.xml.{AccountReportsEmpty, CreateXmlReportPayload, MissingReportingFI, XmlReportPayloadError}
 import models.manual.xml.XmlRegime.{XML_CRS, XML_FATCA}
 import models.manual.xml.XmlReportType.{NewInformation as XMLNewInformation, NilReport as XmlNilReport}
@@ -37,11 +37,10 @@ class XmlService @Inject() (clock: Clock) {
 
     (xmlRegime, xmlReportType) match {
       case (XML_CRS, XmlNilReport) =>
-        val nilReportCode = Some(CRSMessageTypeIndic.CRS703.xmlValue)
         val messageSpec = MessageSpecXml.crsMessageSpec(
           sendingCompanyIN = reportId.fiId,
           messageRefId = payload.messageRefId,
-          messageTypeIndic = nilReportCode,
+          messageTypeIndic = payload.messageTypeIndic,
           reportingPeriod = reportingPeriodOf(reportId),
           timeStamp = Instant.now(clock)
         )
@@ -55,11 +54,10 @@ class XmlService @Inject() (clock: Clock) {
             if (payload.accountReports.isEmpty) {
               Left(AccountReportsEmpty())
             } else {
-              val newInformation = Some(CRSMessageTypeIndic.CRS701.xmlValue)
               val messageSpec = MessageSpecXml.crsMessageSpec(
                 sendingCompanyIN = reportId.fiId,
                 messageRefId = payload.messageRefId,
-                messageTypeIndic = newInformation,
+                messageTypeIndic = payload.messageTypeIndic,
                 reportingPeriod = reportingPeriodOf(reportId),
                 timeStamp = Instant.now(clock)
               )

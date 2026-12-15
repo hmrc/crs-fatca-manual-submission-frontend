@@ -25,8 +25,8 @@ case class Sponsor(
   sponsorName: Option[String],
   whatIsGIINForSponsor: Option[String],
   isSponsorBasedInUK: Option[Boolean],
-  ukAddressForSponsor: Option[UkAddress], // manual
-  whatIsAddressForSponsor: Option[Address], // multiple select
+  ukAddressForSponsor: Option[UkAddress],
+  whatIsAddressForSponsor: Option[Address],
   addressNonUk: Option[AddressNonUk],
   taxResidentCountries: Option[Seq[Country]]
 )
