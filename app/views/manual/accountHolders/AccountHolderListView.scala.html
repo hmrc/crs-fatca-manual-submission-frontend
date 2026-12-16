@@ -78,7 +78,7 @@
                            field = form("value"),
                             legend = LegendViewModel(messages("accountHolderList.radio.heading")).withCssClass("govuk-fieldset__legend--m")
                        ))
-                    @govukButton(ButtonViewModel(messages("site.continue")))
+                    @govukButton(ButtonViewModel(messages("site.continue")).withAttribute("id" -> "submit"))
                 }
             }
 
