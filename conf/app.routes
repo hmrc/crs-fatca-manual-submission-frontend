@@ -568,4 +568,9 @@ POST       /manual/cp-so/remove-cp-so                        controllers.manual.
 GET        /manual/cp-so/change-remove-cp-so                  controllers.manual.cpso.RemoveCPSOController.onPageLoad(mode: Mode = CheckMode)
 POST       /manual/cp-so/change-remove-cp-so                  controllers.manual.cpso.RemoveCPSOController.onSubmit(mode: Mode = CheckMode)
 
+GET        /manual/send-your-report                       controllers.manual.SendYourReportController.onPageLoad()
+POST       /manual/send-your-report                       controllers.manual.SendYourReportController.onSubmit()
+
+GET        /manual/check-status                           controllers.manual.SendYourReportController.getStatus
+
 GET        /manual/report-sent                                     controllers.ReportSentController.onPageLoad()

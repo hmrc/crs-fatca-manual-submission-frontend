@@ -36,7 +36,7 @@ object OrgPartyType {
     residency: Seq[TaxResidentInformation],
     reportId: ReportId,
     accountHolderType: OrganisationCrs,
-    interestType: Option[EquityInterestType],
+    interestTypes: Seq[EquityInterestType],
     selfCert: SelfCertification
   ) extends OrgPartyType {
     val xmlElementName: String = "AccountHolder"

@@ -102,8 +102,6 @@ class IsAccountHoldersSectionCompleteControllerSpec extends SpecBase with Mockit
 
         val result = route(application, request).value
 
-        val view = application.injector.instanceOf[IsAccountHoldersSectionCompleteView]
-
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual controllers.manual.routes.SendAReportController.onPageLoad().url
         verify(mockFiService, never()).getFIDetail(any(), any())(using any())
