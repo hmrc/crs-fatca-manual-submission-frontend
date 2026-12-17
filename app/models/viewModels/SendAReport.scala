@@ -194,7 +194,7 @@ final case class SendAReportSections(
           ) TaskStatus.Incomplete
           else TaskStatus.CannotStartYet
         ),
-        Some(controllers.routes.UnderConstructionController.onPageLoad().url)
+        Some(controllers.manual.routes.SendYourReportController.onPageLoad().url)
       )
     )
 

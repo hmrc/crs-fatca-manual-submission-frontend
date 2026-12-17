@@ -16,8 +16,8 @@
 
 package models.viewModels
 
-import models.NumberType
-import models.manual.account.WhatAccountType
+import models.{AccountBalance, Currency, NumberType}
+import models.manual.account.{AccountPayment, WasAccountOpen, WhatAccountType}
 import play.api.libs.json.{Json, OFormat}
 
 import java.time.Instant
@@ -29,7 +29,17 @@ case class Account(
   whatIsAccountNumber: Option[String] = None,
   whatAccountType: Option[WhatAccountType] = None,
   accountId: AccountId,
-  creationDateTime: Option[Instant] = None
+  creationDateTime: Option[Instant] = None,
+  isUndocumentedAccount: Option[Boolean] = None,
+  isDormantAccount: Option[Boolean] = None,
+  accountClosed: Option[Boolean] = None,
+  isJointAccount: Option[Boolean] = None,
+  havePayments: Option[Boolean] = None,
+  wasAccountOpen: Option[WasAccountOpen] = None,
+  accountPayments: Option[Seq[AccountPayment]] = None,
+  whatWasTheAccountBalance: Option[AccountBalance] = None,
+  howManyJointAccountHolders: Option[Int] = None,
+  whatWasTheAccountCurrency: Option[Currency] = None
 ) {
 
   def accountNumber: Option[String] =

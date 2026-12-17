@@ -49,7 +49,9 @@ lazy val microservice = (project in file("."))
     Concat.groups := Seq(
       "javascripts/application.js" ->
         group(Seq(
-          "javascripts/app.js"
+          "javascripts/app.js",
+          "javascripts/jquery-3.6.0.min.js",
+          "javascripts/upload-spinner.js"
         ))
     ),
     pipelineStages          := Seq(digest),

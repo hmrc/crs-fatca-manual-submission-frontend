@@ -348,7 +348,7 @@ class SendAReportControllerSpec extends SpecBase {
         cpsoRow.select(".govuk-task-list__status").text() mustBe "Not required"
         cpsoRow.select("a").size() mustBe 0
         send.select(".govuk-task-list__status").text() mustBe "Incomplete"
-        send.select("a").attr("href") mustBe controllers.routes.UnderConstructionController.onPageLoad().url
+        send.select("a").attr("href") mustBe controllers.manual.routes.SendYourReportController.onPageLoad().url
 
         verify(service).accountHolderStatus(answers, report)
       }
