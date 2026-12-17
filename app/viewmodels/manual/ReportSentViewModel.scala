@@ -16,25 +16,16 @@
 
 package viewmodels.manual
 
+import models.fileDetails.FileDetails
+import models.requests.reportTypeInformationMessage
+import models.response.FIDetail
 import play.api.i18n.Messages
 import uk.gov.hmrc.govukfrontend.views.Aliases.{Text, Value}
 import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.{Key, SummaryList, SummaryListRow}
-import utils.DateTimeFormats.*
-
-import java.time.LocalDate
-
-case class FileDetailsModel(reportInformation: String, financialInstitutionName: String, messageRefId: String, reportingPeriod: LocalDate)
 
 object ReportSentViewModel {
 
-  private val placeholderDetails = FileDetailsModel( // TODO REMOVE
-    financialInstitutionName = "test",
-    reportInformation = "test",
-    messageRefId = "test",
-    reportingPeriod = LocalDate.now()
-  )
-
-  def getSummaryRows()(implicit messages: Messages): SummaryList =
+  def getSummaryRows(fiDetail: FIDetail, submittedFileDetails: FileDetails)(implicit messages: Messages): SummaryList =
     SummaryList(
       rows = Seq(
         SummaryListRow(
@@ -42,36 +33,48 @@ object ReportSentViewModel {
             content = Text(messages("reportSent.reportInformation.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(placeholderDetails.reportInformation))
+          value = Value(content = Text(reportTypeInformationMessage(submittedFileDetails.reportType)))
         ),
         SummaryListRow(
           key = Key(
             content = Text(messages("reportSent.messageRefId.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(messages("reportSent.messageRefId.value", placeholderDetails.messageRefId)))
+          value = Value(content = Text(messages("reportSent.messageRefId.value", submittedFileDetails.messageRefId)))
         ),
         SummaryListRow(
           key = Key(
             content = Text(messages("reportSent.financialInstitution.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(placeholderDetails.financialInstitutionName))
+          value = Value(content = Text(fiDetail.FIName))
         ),
         SummaryListRow(
           key = Key(
             content = Text(messages("reportSent.reportingPeriod.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(placeholderDetails.reportingPeriod.toString))
+          value = Value(content = Text(submittedFileDetails.reportingPeriod.toString))
         )
       )
     )
 
-  def getEmailConfirmationMessage(regFirstEmail: String, regSecondEmail: Option[String], fiFirstEmail: Option[String], fiSecondEmail: Option[String])(using
-    messages: Messages
+  def getEmailConfirmationMessage(isFiUser: Boolean, emailRecipients: Seq[String]): String = {
+    val regFirstEmail: String          = emailRecipients.headOption.getOrElse("") // todo what to put here?
+    val regSecondEmail: Option[String] = emailRecipients.lift(1)
+    val fiFirstEmail: Option[String]   = emailRecipients.lift(2)
+    val fiSecondEmail: Option[String]  = emailRecipients.lift(3)
+
+    if (isFiUser) { getEmailsForFiIsUser(regFirstEmail, regSecondEmail) }
+    else { getEmailsForFiIsNotUser(regFirstEmail, regSecondEmail, fiFirstEmail, fiSecondEmail) }
+  }
+
+  private def getEmailsForFiIsNotUser(regFirstEmail: String,
+                                      regSecondEmail: Option[String],
+                                      fiFirstEmail: Option[String],
+                                      fiSecondEmail: Option[String]
   ): String =
-    val emails = (fiFirstEmail, regSecondEmail, fiSecondEmail) match {
+    (fiFirstEmail, regSecondEmail, fiSecondEmail) match {
       case (Some(fiFirst), Some(regSec), Some(fiSec)) => s"$regFirstEmail, $regSec, $fiFirst and $fiSec"
       case (Some(fiFirst), Some(regSec), None)        => s"$regFirstEmail, $regSec and $fiFirst"
       case (Some(fiFirst), None, Some(fiSec))         => s"$regFirstEmail, $fiFirst and $fiSec"
@@ -81,9 +84,8 @@ object ReportSentViewModel {
       case (None, None, Some(fiSec))                  => s"$regFirstEmail and $fiSec"
       case (None, None, None)                         => s"$regFirstEmail"
     }
-    messages("reportSent.para.1", emails)
 
-  def getEmailsForFiIsUser(regFirstEmail: String, regSecondEmail: Option[String]): String =
+  private def getEmailsForFiIsUser(regFirstEmail: String, regSecondEmail: Option[String]): String =
     regSecondEmail match {
       case Some(regSecEmail) => s"$regFirstEmail and $regSecEmail"
       case None              => s"$regFirstEmail"

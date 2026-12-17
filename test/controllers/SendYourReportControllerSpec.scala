@@ -130,7 +130,7 @@ class SendYourReportControllerSpec extends SpecBase {
           status(result) mustEqual SEE_OTHER
 
           redirectLocation(result).value mustEqual
-            controllers.routes.UnderConstructionController
+            controllers.routes.ReportSentController
               .onPageLoad()
               .url
 

@@ -16,25 +16,80 @@
 
 package controllers
 
-import viewmodels.manual.ReportSentViewModel
-import controllers.actions._
-import javax.inject.Inject
+import cats.data.OptionT.liftF
+import connectors.FileDetailsConnector
+import controllers.actions.*
+import models.manual.ConversationId
+import models.{ReportId, UserAnswers}
+import pages.manual.ConversationIdPage
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import services.{ConfirmationEmailRecipientsService, ViewFIService}
+import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.SummaryList
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
+import viewmodels.manual.ReportSentViewModel
 import views.html.ReportSentView
 
-class ReportSentController @Inject()(
-                                       override val messagesApi: MessagesApi,
-                                       reportIdAction: ReportIdRequiredAction,
-                                       val controllerComponents: MessagesControllerComponents,
-                                       view: ReportSentView
-                                     ) extends FrontendBaseController with I18nSupport {
+import java.time.{LocalDate, ZoneId}
+import javax.inject.Inject
+import scala.concurrent.{ExecutionContext, Future}
 
-  def onPageLoad: Action[AnyContent] = Action {
+class ReportSentController @Inject() (
+  override val messagesApi: MessagesApi,
+  actions: Actions,
+  val controllerComponents: MessagesControllerComponents,
+  view: ReportSentView,
+  connector: FileDetailsConnector,
+  viewFIService: ViewFIService,
+  emailRecService: ConfirmationEmailRecipientsService
+)(implicit ec: ExecutionContext)
+    extends FrontendBaseController
+    with I18nSupport {
+
+  def onPageLoad(): Action[AnyContent] = actions.withReportIdRequired().async {
     implicit request =>
-      val fileSummary = ReportSentViewModel.getSummaryRows()
-      val emailContent = ReportSentViewModel.getEmailsForFiIsUser("email1", Some("email2"))
-      Ok(view(fileSummary, emailContent))
+      for {
+        convId               <- getConversationId(request.reportId, request.userAnswers)
+        submittedFileDetails <- connector.getFileDetails(convId)
+        fiDetail             <- viewFIService.getFIDetail(request.fatcaId, submittedFileDetails.sendingCompanyIn)
+        emailees             <- emailRecService.getEmailRecipients(fiDetail.FIID, request.fatcaId)
+      } yield {
+        println(Console.CYAN_B + convId + Console.RESET)
+
+        val reportingYear: Int = submittedFileDetails.reportingPeriod.getYear
+        val showElectionsContent: Boolean =
+          !submittedFileDetails.electionSubmitted.contains(true) && isReportingYearValid(reportingYear)
+        val fileSummary: SummaryList =
+          ReportSentViewModel.getSummaryRows(fiDetail, submittedFileDetails)
+        val emailContent: String =
+          ReportSentViewModel.getEmailConfirmationMessage(
+            isFiUser = fiDetail.IsFIUser,
+            emailRecipients = emailees
+          )
+
+        Ok(
+          view(
+            fileSummary,
+            emailContent,
+            showElectionsContent = showElectionsContent,
+            reportingYear = reportingYear,
+            fiId = submittedFileDetails.sendingCompanyIn,
+            fiName = fiDetail.FIName
+          )
+        )
+      }
   }
+
+  private def isReportingYearValid(reportingYear: Int): Boolean = { // todo move elsewhere?
+    val currentYear = LocalDate.now(ZoneId.of("Europe/London")).getYear
+    reportingYear >= (currentYear - 12) && reportingYear <= currentYear
+  }
+
+  private def getConversationId(reportId: ReportId, ua: UserAnswers): Future[ConversationId] =
+    ua
+      .get(ConversationIdPage(reportId))
+      .fold(Future.failed[ConversationId](new IllegalStateException(s"No convId for report $reportId")))( // todo use/add new service error?
+        Future.successful
+      )
+
 }

@@ -21,6 +21,9 @@ sealed abstract class ServiceErrors extends Throwable {
 }
 
 object ServiceErrors {
+  case object NoResultFound extends ServiceErrors
+  case object UnExpectedResponse extends ServiceErrors
+  case object UnexpectedJsResult extends ServiceErrors
   case object Downstream_Error extends ServiceErrors
   case object NoFiDetailFound extends ServiceErrors
   case object Elections_Error extends ServiceErrors

@@ -1413,6 +1413,8 @@ reportSent.messageRefId.value = Your new information has the MessageRefId {0}
 reportSent.financialInstitution.key = Financial institution
 reportSent.reportingPeriod.key = Reporting period
 reportSent.para.1 = We have sent a confirmation email to {0}
+reportSent.para.elections = You can {0}
+reportSent.para.elections.link = make any elections for {0} in the service.
 reportSent.h2.1 = What happens next
 reportSent.para.2 = We will contact you if we have any questions about your report.
 reportSent.h2.2 = Before you go
@@ -1420,3 +1422,19 @@ reportSent.para.3 = Your feedback helps us make our service better.
 reportSent.para.4 = {0} to share your feedback on this service.
 reportSent.para.4.link = Take a short survey
 
+# now repeated in reportingFE and here->
+reportType.crs.testData = Test data
+reportType.crs.nilReport = No reportable information
+reportType.crs.newInformation = New information
+reportType.crs.additionalInformationForExistingReport = Additional information for an existing report
+reportType.crs.correctedAndDeletedInformationForExistingReport = Corrected and deleted information for an existing report
+reportType.crs.deletedInformationForExistingReport = Deleted information for an existing report
+reportType.crs.deletionOfExistingReport= Deletion of an existing report
+reportType.crs.correctedInformationForExistingReport = Corrected information for an existing report
+
+reportType.fatca.testData = Test data
+reportType.fatca.nilReport = Nil report
+reportType.fatca.newInformation = New information
+reportType.fatca.correctedInformationForExistingReport = Corrected information for an existing report
+reportType.fatca.amendedInformationForExistingReport = Amended information for an existing report
+reportType.empty =

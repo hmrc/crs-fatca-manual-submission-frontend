@@ -64,7 +64,7 @@ class SendYourReportController @Inject() (
               removedUA <- Future.fromTry(userAnswers.removeReport(reportId))
               updatedUA <- Future.fromTry(removedUA.setWithReportId(ConversationIdPage(reportId), id))
               _         <- repository.set(updatedUA)
-            } yield Redirect(controllers.routes.UnderConstructionController.onPageLoad())
+            } yield Redirect(controllers.routes.ReportSentController.onPageLoad())
         }
         .recover {
           case _ =>
@@ -80,7 +80,7 @@ class SendYourReportController @Inject() (
           Future.successful(
             Ok(
               Json.obj(
-                "url" -> routes.UnderConstructionController.onPageLoad().url
+                "url" -> routes.ReportSentController.onPageLoad().url
               )
             )
           )

@@ -27,7 +27,7 @@
         config: FrontendAppConfig
 )
 
-@(fileSummary: SummaryList, emailContent: String)(implicit request: Request[_], messages: Messages)
+@(fileSummary: SummaryList, emailContent: String, showElectionsContent:Boolean, reportingYear:Int , fiId:String, fiName:String)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = titleNoForm(messages("reportSent.title")), showBackLink = false) {
 
@@ -37,8 +37,13 @@
     ))
     @govukSummaryList(fileSummary)
 
-    @para("reportSent.para.1", emailContent)
-
+    @para("reportSent.para.1", Seq(emailContent))
+    @if(showElectionsContent) {
+        @para(
+            "reportSent.para.elections",
+            htmlArgs = Seq(link(href=controllers.elections.routes.ManageElectionsController.onPageLoad(reportingYear, fiId).url,
+                messages("reportSent.para.elections.link", fiName), asPara = false)))
+    }
     @heading(messages("reportSent.h2.1"), level = "h2", size = "m")
     @para("reportSent.para.2")
 
