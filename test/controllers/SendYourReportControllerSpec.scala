@@ -17,12 +17,13 @@
 package controllers
 
 import base.SpecBase
-import connectors.DatabaseConnector
+import connectors.{DatabaseConnector, FileDetailsConnector}
 import models.SubmissionsConstants.CRS
 import models.TypeOfReport.NilReport
+import models.fileDetails.{Accepted, Pending, Rejected, RejectedSDES}
 import models.manual.ConversationId
 import models.{ReportId, UserAnswers}
-import org.mockito.ArgumentMatchersSugar.{any, argThat}
+import org.mockito.ArgumentMatchers.{any, argThat}
 import org.mockito.Mockito.{never, reset, verify, when}
 import pages.ReportIdPage
 import pages.manual.ConversationIdPage
@@ -32,18 +33,20 @@ import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import services.SubmissionService
+import uk.gov.hmrc.http.HeaderCarrier
 import views.html.manual.SendYourReportView
 
-import scala.concurrent.Future
+import scala.concurrent.{ExecutionContext, Future}
 
 class SendYourReportControllerSpec extends SpecBase {
 
-  private val mockService = mock[SubmissionService]
+  private val mockService              = mock[SubmissionService]
+  private val mockFileDetailsConnector = mock[FileDetailsConnector]
 
   private val mockRepository = mock[DatabaseConnector]
 
   override def afterEach(): Unit = {
-    reset(mockRepository, mockService)
+    reset(mockRepository, mockService, mockFileDetailsConnector)
     super.afterEach()
   }
 
@@ -183,7 +186,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
     "getStatus" - {
 
-      "must return OK with ReportSentController URL when ConversationId exists" in {
+      "must return OK with ReportSentController URL when ConversationId exists and file status is Accepted" in {
 
         val id = ConversationId(conversationId)
 
@@ -194,8 +197,15 @@ class SendYourReportControllerSpec extends SpecBase {
           )
           .get
 
+        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(Some(Accepted)))
+
         val application =
-          applicationBuilder(maybeUserAnswers = Some(updatedUA)).build()
+          applicationBuilder(maybeUserAnswers = Some(updatedUA))
+            .overrides(
+              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
+            )
+            .build()
 
         running(application) {
 
@@ -210,6 +220,156 @@ class SendYourReportControllerSpec extends SpecBase {
 
           contentAsJson(result) mustEqual Json.obj(
             "url" -> controllers.routes.ReportSentController
+              .onPageLoad()
+              .url
+          )
+        }
+      }
+
+      "must return OK and return no content when status is Pending" in {
+        val id = ConversationId(conversationId)
+
+        val updatedUA = ua
+          .setWithReportId(
+            ConversationIdPage(reportId),
+            id
+          )
+          .get
+
+        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(Some(Pending)))
+
+        val application =
+          applicationBuilder(maybeUserAnswers = Some(updatedUA))
+            .overrides(
+              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
+            )
+            .build()
+
+        running(application) {
+
+          val request = FakeRequest(
+            GET,
+            controllers.manual.routes.SendYourReportController.getStatus.url
+          )
+
+          val result = route(application, request).value
+
+          status(result) mustEqual NO_CONTENT
+        }
+      }
+
+      "must return OK and return journey recovery when file status is Rejected" in {
+        val id = ConversationId(conversationId)
+
+        val updatedUA = ua
+          .setWithReportId(
+            ConversationIdPage(reportId),
+            id
+          )
+          .get
+
+        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(Some(Rejected)))
+
+        val application =
+          applicationBuilder(maybeUserAnswers = Some(updatedUA))
+            .overrides(
+              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
+            )
+            .build()
+
+        running(application) {
+
+          val request = FakeRequest(
+            GET,
+            controllers.manual.routes.SendYourReportController.getStatus.url
+          )
+
+          val result = route(application, request).value
+
+          status(result) mustEqual OK
+
+          contentAsJson(result) mustEqual Json.obj(
+            "url" -> controllers.routes.JourneyRecoveryController
+              .onPageLoad()
+              .url
+          )
+        }
+      }
+
+      "must return OK and return journey recovery when file status is RejectedSdes" in {
+        val id = ConversationId(conversationId)
+
+        val updatedUA = ua
+          .setWithReportId(
+            ConversationIdPage(reportId),
+            id
+          )
+          .get
+
+        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(Some(RejectedSDES)))
+
+        val application =
+          applicationBuilder(maybeUserAnswers = Some(updatedUA))
+            .overrides(
+              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
+            )
+            .build()
+
+        running(application) {
+
+          val request = FakeRequest(
+            GET,
+            controllers.manual.routes.SendYourReportController.getStatus.url
+          )
+
+          val result = route(application, request).value
+
+          status(result) mustEqual OK
+
+          contentAsJson(result) mustEqual Json.obj(
+            "url" -> controllers.routes.JourneyRecoveryController
+              .onPageLoad()
+              .url
+          )
+        }
+      }
+
+      "must return OK and return journey recovery when file status is None" in {
+        val id = ConversationId(conversationId)
+
+        val updatedUA = ua
+          .setWithReportId(
+            ConversationIdPage(reportId),
+            id
+          )
+          .get
+
+        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
+          .thenReturn(Future.successful(None))
+
+        val application =
+          applicationBuilder(maybeUserAnswers = Some(updatedUA))
+            .overrides(
+              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
+            )
+            .build()
+
+        running(application) {
+
+          val request = FakeRequest(
+            GET,
+            controllers.manual.routes.SendYourReportController.getStatus.url
+          )
+
+          val result = route(application, request).value
+
+          status(result) mustEqual OK
+
+          contentAsJson(result) mustEqual Json.obj(
+            "url" -> controllers.routes.JourneyRecoveryController
               .onPageLoad()
               .url
           )
