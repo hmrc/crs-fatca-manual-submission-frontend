@@ -28,7 +28,7 @@ import pages.manual.ConversationIdPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import services.{ConfirmationEmailRecipientsService, ViewFIService}
+import services.{ConfirmationEmailRecipientsService, ElectionsService, ViewFIService}
 import uk.gov.hmrc.http.HeaderCarrier
 import viewmodels.manual.ReportSentViewModel
 import views.html.ReportSentView
@@ -41,6 +41,7 @@ class ReportSentControllerSpec extends SpecBase {
   private val mockFDC: FileDetailsConnector                = mock[FileDetailsConnector]
   private val mockCERS: ConfirmationEmailRecipientsService = mock[ConfirmationEmailRecipientsService]
   private val mockVFIS: ViewFIService                      = mock[ViewFIService]
+  private val mockES: ElectionsService                     = mock[ElectionsService]
   implicit private val hc: HeaderCarrier                   = mock[HeaderCarrier]
   private val repId                                        = ReportId(CRS, 2025, None, "testFiID")
   private val convId                                       = ConversationId("someConvId")
@@ -57,6 +58,9 @@ class ReportSentControllerSpec extends SpecBase {
     when(mockCERS.getEmailRecipients(fiDetail.FIID, "fatcaId"))
       .thenReturn(Future.successful(emailRecipients))
 
+    when(mockES.hasElections(fiDetail.FIID, 2025))
+      .thenReturn(Future.successful(true))
+
     "ReportSent Controller" - {
 
       "must return OK and the correct view for a GET" in {
@@ -69,7 +73,8 @@ class ReportSentControllerSpec extends SpecBase {
           .overrides(
             bind[FileDetailsConnector].toInstance(mockFDC),
             bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
-            bind[ViewFIService].toInstance(mockVFIS)
+            bind[ViewFIService].toInstance(mockVFIS),
+            bind[ElectionsService].toInstance(mockES)
           )
           .build()
 

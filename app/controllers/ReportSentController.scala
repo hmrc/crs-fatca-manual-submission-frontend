@@ -23,7 +23,7 @@ import pages.manual.ConversationIdPage
 import play.api.i18n.Lang.logger
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
-import services.{ConfirmationEmailRecipientsService, ViewFIService}
+import services.{ConfirmationEmailRecipientsService, ElectionsService, ViewFIService}
 import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.SummaryList
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import viewmodels.manual.ReportSentViewModel
@@ -40,7 +40,8 @@ class ReportSentController @Inject() (
   view: ReportSentView,
   connector: FileDetailsConnector,
   viewFIService: ViewFIService,
-  emailRecService: ConfirmationEmailRecipientsService
+  emailRecService: ConfirmationEmailRecipientsService,
+  electionsService: ElectionsService
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport {
@@ -55,12 +56,14 @@ class ReportSentController @Inject() (
         case Some(convId) =>
           for {
             submittedFileDetails <- connector.getFileDetails(convId)
-            fiDetail             <- viewFIService.getFIDetail(request.fatcaId, submittedFileDetails.sendingCompanyIn)
-            emailees             <- emailRecService.getEmailRecipients(submittedFileDetails.sendingCompanyIn, request.fatcaId)
+            reportingYear: Int = submittedFileDetails.reportingPeriod.getYear
+            fiId               = submittedFileDetails.sendingCompanyIn
+            fiDetail     <- viewFIService.getFIDetail(request.fatcaId, fiId)
+            emailees     <- emailRecService.getEmailRecipients(fiId, request.fatcaId)
+            hasElections <- electionsService.hasElections(fiId, reportingYear)
           } yield {
-            val reportingYear: Int = submittedFileDetails.reportingPeriod.getYear
             val showElectionsContent: Boolean =
-              !submittedFileDetails.electionSubmitted.contains(true) && isReportingYearValid(reportingYear)
+              !hasElections && isReportingYearValid(reportingYear)
             val fileSummary: SummaryList =
               ReportSentViewModel.getSummaryRows(fiDetail, submittedFileDetails)
             val emailContent: String =

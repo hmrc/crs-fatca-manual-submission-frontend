@@ -22,10 +22,12 @@ import models.manual.ConversationId
 import models.requests.{CRSReportType, MessageType}
 import org.scalatest.matchers.must.Matchers.{an, mustBe}
 import org.scalatest.matchers.should.Matchers.should
+import org.scalatest.time.SpanSugar.convertIntToGrainOfTime
 import play.api.http.Status.*
 import utils.ISpecBase
 
 import java.time.{LocalDate, LocalDateTime}
+import scala.concurrent.Await
 import scala.concurrent.ExecutionContext.Implicits.global
 
 class FileDetailsConnectorISpec extends ISpecBase {
@@ -105,6 +107,40 @@ class FileDetailsConnectorISpec extends ISpecBase {
 
         result.failed.futureValue mustBe an[Downstream_Error.type]
       }
+    }
+    "getStatus" - {
+      "should return FileStatus when backend returns OK with valid body" in {
+        val conversationId = ConversationId("test-conversation-id")
+        val url            = s"/crs-fatca-reporting/files/$conversationId/status"
+
+        stubGetResponse(url, OK, """"Pending"""")
+        val result = Await.result(connector.getStatus(conversationId), 2.seconds)
+
+        result.get mustBe Pending
+      }
+
+      "should return None when backend returns NOT_FOUND" in {
+        val conversationId = ConversationId("test-conversation-id")
+        val url            = s"/crs-fatca-reporting/files/$conversationId/status"
+
+        stubGetResponse(url, NOT_FOUND, "")
+
+        val result = Await.result(connector.getStatus(conversationId), 2.seconds)
+
+        assert(result.isEmpty)
+      }
+
+      "must return None when getStatus fails with Request Timeout" in {
+        val conversationId = ConversationId("test-conversation-id")
+        val url            = s"/crs-fatca-reporting/files/$conversationId/status"
+        stubGetResponse(url, REQUEST_TIMEOUT)
+
+        val result = connector.getStatus(conversationId)
+
+        result.futureValue mustBe None
+
+      }
+
     }
 
   }

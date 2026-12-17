@@ -17,8 +17,8 @@
 package models.fileDetails
 
 import models.manual.ConversationId
-import models.requests.{CRSReportType, FATCAReportType, MessageType, ReportType}
 import models.requests.MessageType.*
+import models.requests.{CRSReportType, FATCAReportType, MessageType, ReportType}
 import play.api.libs.json.*
 
 import java.time.{LocalDate, LocalDateTime}
@@ -36,7 +36,7 @@ case class FileDetails(
   isManual: Boolean,
   messageType: MessageType,
   reportType: ReportType,
-//  errors: Option[FileValidationErrors] = None, //todo can we ignore this?
+  errors: Option[FileValidationErrors] = None,
   electionSubmitted: Option[Boolean] = None,
   sendingCompanyIn: String
 )
@@ -59,9 +59,9 @@ object FileDetails {
           messageType         <- (json \ "messageType").validate[MessageType]
           reportType          <- (json \ "reportType").validate[String]
           isManual            <- (json \ "isManual").validate[Boolean]
-//          errors              <- (json \ "errors").validateOpt[FileValidationErrors]
-          electionSubmitted <- (json \ "electionSubmitted").validateOpt[Boolean]
-          sendingCompanyIn  <- (json \ "sendingCompanyIn").validate[String]
+          errors              <- (json \ "errors").validateOpt[FileValidationErrors]
+          electionSubmitted   <- (json \ "electionSubmitted").validateOpt[Boolean]
+          sendingCompanyIn    <- (json \ "sendingCompanyIn").validate[String]
           reportTypeValue <- messageType match {
             case CRS   => summon[Reads[CRSReportType]].reads(JsString(reportType))
             case FATCA => summon[Reads[FATCAReportType]].reads(JsString(reportType))
@@ -79,7 +79,7 @@ object FileDetails {
           messageType = messageType,
           reportType = reportTypeValue,
           isManual = isManual,
-//          errors = None
+          errors = errors,
           electionSubmitted = electionSubmitted,
           sendingCompanyIn = sendingCompanyIn
         )
@@ -99,9 +99,9 @@ object FileDetails {
           "reportingPeriod"     -> fd.reportingPeriod,
           "messageType"         -> fd.messageType,
           "isManual"            -> fd.isManual,
-//          "errors"              -> fd.errors,
-          "electionSubmitted" -> fd.electionSubmitted,
-          "sendingCompanyIn"  -> fd.sendingCompanyIn,
+          "errors"              -> fd.errors,
+          "electionSubmitted"   -> fd.electionSubmitted,
+          "sendingCompanyIn"    -> fd.sendingCompanyIn,
           "reportType" -> (fd.reportType match {
             case crsReportType: CRSReportType     => summon[Writes[CRSReportType]].writes(crsReportType)
             case fatcaReportType: FATCAReportType => summon[Writes[FATCAReportType]].writes(fatcaReportType)
