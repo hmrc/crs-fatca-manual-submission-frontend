@@ -19,7 +19,6 @@ package controllers
 import connectors.FileDetailsConnector
 import controllers.actions.*
 import models.manual.ConversationId
-import models.{ReportId, UserAnswers}
 import pages.manual.ConversationIdPage
 import play.api.i18n.Lang.logger
 import play.api.i18n.{I18nSupport, MessagesApi}
@@ -48,7 +47,7 @@ class ReportSentController @Inject() (
 
   def onPageLoad(): Action[AnyContent] = actions.withReportIdRequired().async {
     implicit request =>
-      getConversationId(request.reportId, request.userAnswers) match {
+      request.userAnswers.get(ConversationIdPage(request.reportId)) match {
         case None =>
           logger.error(s"No conversation ID found for report ${request.reportId}")
           Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
@@ -89,6 +88,4 @@ class ReportSentController @Inject() (
     reportingYear >= (currentYear - 12) && reportingYear <= currentYear
   }
 
-  private def getConversationId(reportId: ReportId, ua: UserAnswers): Option[ConversationId] =
-    ua.get(ConversationIdPage(reportId))
 }

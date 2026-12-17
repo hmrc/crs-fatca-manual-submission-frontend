@@ -18,9 +18,9 @@ package controllers
 
 import base.SpecBase
 import connectors.FileDetailsConnector
+import models.ReportId
 import models.SubmissionsConstants.CRS
 import models.manual.ConversationId
-import models.{ReportId, UserAnswers}
 import org.mockito.ArgumentMatchersSugar.any
 import org.mockito.MockitoSugar.{never, verify, when}
 import pages.ReportIdPage
@@ -45,12 +45,7 @@ class ReportSentControllerSpec extends SpecBase {
   private val repId                                        = ReportId(CRS, 2025, None, "testFiID")
   private val convId                                       = ConversationId("someConvId")
 
-  private val emailRecipients: Seq[String] = Seq("someone@example.com")
-
-  private def userAnswers(includeConvId: Boolean): UserAnswers = {
-    val ua = emptyUserAnswers.withPage(ReportIdPage, repId)
-    if (includeConvId) ua.withPage(ConversationIdPage(repId), convId) else ua
-  }
+  private val emailRecipients: Seq[String] = Seq("some@user.com")
 
   private def stubServices(): Unit = {
     when(mockFDC.getFileDetails(convId)(hc, ec))
@@ -66,8 +61,11 @@ class ReportSentControllerSpec extends SpecBase {
 
       "must return OK and the correct view for a GET" in {
         stubServices()
+        val ua = emptyUserAnswers
+          .withPage(ReportIdPage, repId)
+          .withPage(ConversationIdPage(repId), convId)
 
-        val application = applicationBuilder(maybeUserAnswers = Some(userAnswers(includeConvId = true)))
+        val application = applicationBuilder(maybeUserAnswers = Some(ua))
           .overrides(
             bind[FileDetailsConnector].toInstance(mockFDC),
             bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
@@ -104,7 +102,8 @@ class ReportSentControllerSpec extends SpecBase {
       }
 
       "must redirect to the error page when the conversation ID is missing" in {
-        val application = applicationBuilder(maybeUserAnswers = Some(userAnswers(includeConvId = false)))
+        val ua = emptyUserAnswers.withPage(ReportIdPage, repId)
+        val application = applicationBuilder(maybeUserAnswers = Some(ua))
           .overrides(
             bind[FileDetailsConnector].toInstance(mockFDC),
             bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
