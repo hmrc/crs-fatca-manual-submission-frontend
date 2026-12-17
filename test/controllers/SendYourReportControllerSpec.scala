@@ -38,9 +38,9 @@ import scala.concurrent.Future
 
 class SendYourReportControllerSpec extends SpecBase {
 
-  val mockService = mock[SubmissionService]
+  private val mockService = mock[SubmissionService]
 
-  val mockRepository = mock[DatabaseConnector]
+  private val mockRepository = mock[DatabaseConnector]
 
   override def afterEach(): Unit = {
     reset(mockRepository, mockService)
@@ -75,7 +75,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
       "must return OK and the correct view for a GET - NilReport" in {
 
-        implicit val reportId = ReportId(CRS, 2025, None, "TestfiID", Some(NilReport))
+        implicit val reportId: ReportId = ReportId(CRS, 2025, None, "TestfiID", Some(NilReport))
 
         val ua = emptyUserAnswers.withPage(ReportIdPage, reportId)
 
@@ -183,7 +183,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
     "getStatus" - {
 
-      "must return OK with UnderConstructionController URL when ConversationId exists" in {
+      "must return OK with ReportSentController URL when ConversationId exists" in {
 
         val id = ConversationId(conversationId)
 
@@ -209,7 +209,7 @@ class SendYourReportControllerSpec extends SpecBase {
           status(result) mustEqual OK
 
           contentAsJson(result) mustEqual Json.obj(
-            "url" -> controllers.routes.UnderConstructionController
+            "url" -> controllers.routes.ReportSentController
               .onPageLoad()
               .url
           )

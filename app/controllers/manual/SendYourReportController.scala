@@ -20,7 +20,7 @@ import connectors.DatabaseConnector
 import controllers.Execution.trampoline
 import controllers.actions.*
 import controllers.routes
-import models.TypeOfReport
+import models.{ReportId, TypeOfReport}
 import models.manual.ConversationId
 import pages.manual.ConversationIdPage
 import play.api.Logging
@@ -47,14 +47,14 @@ class SendYourReportController @Inject() (
 
   def onPageLoad: Action[AnyContent] = actions.withReportIdRequired() {
     implicit request =>
-      val isNilReport = request.reportId.reportType == Some(TypeOfReport.NilReport)
+      val isNilReport = request.reportId.reportType.contains(TypeOfReport.NilReport)
       Ok(view(isNilReport))
   }
 
   def onSubmit(): Action[AnyContent] = actions.withReportIdRequired().async {
     implicit request =>
-      implicit val reportId = request.reportId
-      val userAnswers       = request.userAnswers
+      implicit val reportId: ReportId = request.reportId
+      val userAnswers                 = request.userAnswers
 
       service
         .submit(userAnswers, reportId, request.fatcaId)

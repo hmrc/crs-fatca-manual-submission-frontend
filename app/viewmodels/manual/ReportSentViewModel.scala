@@ -60,7 +60,7 @@ object ReportSentViewModel {
     )
 
   def getEmailConfirmationMessage(isFiUser: Boolean, emailRecipients: Seq[String]): String = {
-    val regFirstEmail: String          = emailRecipients.headOption.getOrElse("") // todo what to put here?
+    val regFirstEmail: String          = emailRecipients.headOption.getOrElse("")
     val regSecondEmail: Option[String] = emailRecipients.lift(1)
     val fiFirstEmail: Option[String]   = emailRecipients.lift(2)
     val fiSecondEmail: Option[String]  = emailRecipients.lift(3)

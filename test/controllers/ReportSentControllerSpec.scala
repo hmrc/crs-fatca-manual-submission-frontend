@@ -17,63 +17,109 @@
 package controllers
 
 import base.SpecBase
-import connectors.{DatabaseConnector, FileDetailsConnector}
-import models.ReportId
+import connectors.FileDetailsConnector
 import models.SubmissionsConstants.CRS
 import models.manual.ConversationId
+import models.{ReportId, UserAnswers}
+import org.mockito.ArgumentMatchersSugar.any
+import org.mockito.MockitoSugar.{never, verify, when}
 import pages.ReportIdPage
 import pages.manual.ConversationIdPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import services.{ConfirmationEmailRecipientsService, ViewFIService}
+import uk.gov.hmrc.http.HeaderCarrier
 import viewmodels.manual.ReportSentViewModel
 import views.html.ReportSentView
 
+import java.time.{LocalDate, ZoneId}
+import scala.concurrent.Future
+
 class ReportSentControllerSpec extends SpecBase {
-  val mockFDC: FileDetailsConnector                = mock[FileDetailsConnector]
-  val mockCERS: ConfirmationEmailRecipientsService = mock[ConfirmationEmailRecipientsService]
-  val mockVFIS: ViewFIService                      = mock[ViewFIService]
-  val mockDBC: DatabaseConnector                   = mock[DatabaseConnector] // needed??
 
-  "ReportSent Controller" - {
-    val repId = ReportId(CRS, 2025, None, "testFiID")
-    val ua = emptyUserAnswers
-      .withPage(ReportIdPage, repId)
-      .withPage(ConversationIdPage(repId), ConversationId("someConvId"))
+  private val mockFDC: FileDetailsConnector                = mock[FileDetailsConnector]
+  private val mockCERS: ConfirmationEmailRecipientsService = mock[ConfirmationEmailRecipientsService]
+  private val mockVFIS: ViewFIService                      = mock[ViewFIService]
+  implicit private val hc: HeaderCarrier                   = mock[HeaderCarrier]
+  private val repId                                        = ReportId(CRS, 2025, None, "testFiID")
+  private val convId                                       = ConversationId("someConvId")
 
-    "must return OK and the correct view for a GET" in { // TODO fix spec mocks
+  private val emailRecipients: Seq[String] = Seq("someone@example.com")
 
-      val summaryList = ReportSentViewModel.getSummaryRows(fiDetail, testFileDetails)
-      val application = applicationBuilder(maybeUserAnswers = Some(ua))
-        .overrides(
-          bind[DatabaseConnector].toInstance(mockDBC),
-          bind[FileDetailsConnector]
-            .toInstance(mockFDC),
-          bind[ConfirmationEmailRecipientsService]
-            .toInstance(
-              mockCERS
-            ),
-          bind[ViewFIService]
-            .toInstance(mockVFIS)
-        )
-        .build()
+  private def userAnswers(includeConvId: Boolean): UserAnswers = {
+    val ua = emptyUserAnswers.withPage(ReportIdPage, repId)
+    if (includeConvId) ua.withPage(ConversationIdPage(repId), convId) else ua
+  }
 
-      running(application) {
+  private def stubServices(): Unit = {
+    when(mockFDC.getFileDetails(convId)(hc, ec))
+      .thenReturn(Future.successful(testFileDetails))
 
-        val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
+    when(mockVFIS.getFIDetail("fatcaId", testFileDetails.sendingCompanyIn))
+      .thenReturn(Future.successful(fiDetail))
 
-        val result = route(application, request).value
-        val view   = application.injector.instanceOf[ReportSentView]
-        status(result) mustEqual OK
-        contentAsString(result) mustEqual view(
-          summaryList,
-          "emailContent",
-          showElectionsContent = testFileDetails.electionSubmitted.get,
-          reportingYear = testFileDetails.reportingPeriod.getYear,
-          fiId = fiDetail.FIID,
-          fiName = fiDetail.FIName
-        )(request, messages(application)).toString
+    when(mockCERS.getEmailRecipients(fiDetail.FIID, "fatcaId"))
+      .thenReturn(Future.successful(emailRecipients))
+
+    "ReportSent Controller" - {
+
+      "must return OK and the correct view for a GET" in {
+        stubServices()
+
+        val application = applicationBuilder(maybeUserAnswers = Some(userAnswers(includeConvId = true)))
+          .overrides(
+            bind[FileDetailsConnector].toInstance(mockFDC),
+            bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
+            bind[ViewFIService].toInstance(mockVFIS)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
+          val result  = route(application, request).value
+          val view    = application.injector.instanceOf[ReportSentView]
+
+          val reportingYear = testFileDetails.reportingPeriod.getYear
+          val showElectionsContent =
+            !testFileDetails.electionSubmitted.contains(true) &&
+              reportingYear >= (LocalDate.now(ZoneId.of("Europe/London")).getYear - 12)
+
+          val summaryList = ReportSentViewModel.getSummaryRows(fiDetail, testFileDetails)
+          val emailContent = ReportSentViewModel.getEmailConfirmationMessage(
+            isFiUser = fiDetail.IsFIUser,
+            emailRecipients = emailRecipients
+          )
+
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual view(
+            summaryList,
+            emailContent,
+            showElectionsContent = showElectionsContent,
+            reportingYear = reportingYear,
+            fiId = testFileDetails.sendingCompanyIn,
+            fiName = fiDetail.FIName
+          )(request, messages(application)).toString
+        }
+      }
+
+      "must redirect to the error page when the conversation ID is missing" in {
+        val application = applicationBuilder(maybeUserAnswers = Some(userAnswers(includeConvId = false)))
+          .overrides(
+            bind[FileDetailsConnector].toInstance(mockFDC),
+            bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
+            bind[ViewFIService].toInstance(mockVFIS)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
+          verify(mockFDC, never).getFileDetails(any())(any())
+        }
       }
     }
   }
