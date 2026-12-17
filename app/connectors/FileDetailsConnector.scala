@@ -18,20 +18,43 @@ package connectors
 
 import config.FrontendAppConfig
 import models.ServiceErrors.{Downstream_Error, NoResultFound, UnExpectedResponse, UnexpectedJsResult}
-import models.fileDetails.FileDetails
+import models.fileDetails.{FileDetails, FileStatus}
 import models.manual.ConversationId
 import play.api.Logging
 import play.api.http.Status.{NOT_FOUND, OK}
 import play.api.libs.json.*
 import uk.gov.hmrc.http as StringContextOps
+import uk.gov.hmrc.http.HttpErrorFunctions.is2xx
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.control.NonFatal
 
 class FileDetailsConnector @Inject() (httpClient: HttpClientV2, config: FrontendAppConfig) extends Logging {
+
+  def getStatus(conversationId: ConversationId)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[Option[FileStatus]] = {
+    val url = url"${config.crsFatcaReportingBackendUrl}/crs-fatca-reporting/files/${conversationId.value}/status"
+
+    httpClient
+      .get(url)
+      .execute[HttpResponse]
+      .map {
+        case responseMessage if is2xx(responseMessage.status) =>
+          responseMessage.json.asOpt[FileStatus]
+        case _ =>
+          logger.warn("FileDetailsConnector: Failed to getStatus")
+          None
+      }
+      .recover {
+        case NonFatal(e) =>
+          logger.error(s"FileDetailsConnector: Exception occurred while getting status for conversationId: ${conversationId.value}", e)
+          None
+      }
+
+  }
 
   def getFileDetails(conversationId: ConversationId)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[FileDetails] = {
     val url = url"${config.crsFatcaReportingBackendUrl}/crs-fatca-reporting/files/${conversationId.value}/details"
