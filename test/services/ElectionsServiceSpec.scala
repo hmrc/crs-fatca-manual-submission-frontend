@@ -132,6 +132,36 @@ class ElectionsServiceSpec extends SpecBase {
           result.failed.futureValue mustBe Elections_Error
       }
     }
+    "getElectionsRows" - {
+
+      "return true when elections are in response" in withService {
+        service =>
+          val testElectionDetails = mock[ElectionDetails]
+          when(testElectionDetails.crs).thenReturn(Some(testCrsDetails))
+          when(testElectionDetails.fatca).thenReturn(Some(testFatcaDetails))
+
+          when(mockConnector.viewElections(eqTo(fiId), eqTo(Some(year)))(any()))
+            .thenReturn(Future.successful(Seq(testElectionDetails)))
+
+          val result = service.hasElections(fiId, year).futureValue
+
+          result mustBe true
+      }
+
+      "return false when elections are not returned" in withService {
+        service =>
+          val testElectionDetails = mock[ElectionDetails]
+          when(testElectionDetails.crs).thenReturn(Some(testCrsDetails))
+          when(testElectionDetails.fatca).thenReturn(Some(testFatcaDetails))
+
+          when(mockConnector.viewElections(eqTo(fiId), eqTo(Some(year)))(any()))
+            .thenReturn(Future.successful(Seq.empty))
+
+          val result = service.hasElections(fiId, year).futureValue
+
+          result mustBe false
+      }
+    }
 
     "submitAndDeleteElectionData" - {
       implicit val electionsId: ElectionsId = ElectionsId(2026, "testId")
