@@ -183,7 +183,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
     "getStatus" - {
 
-      "must return OK with UnderConstructionController URL when ConversationId exists" in {
+      "must return OK with ReportSentController URL when ConversationId exists" in {
 
         val id = ConversationId(conversationId)
 
@@ -209,7 +209,7 @@ class SendYourReportControllerSpec extends SpecBase {
           status(result) mustEqual OK
 
           contentAsJson(result) mustEqual Json.obj(
-            "url" -> controllers.routes.UnderConstructionController
+            "url" -> controllers.routes.ReportSentController
               .onPageLoad()
               .url
           )
