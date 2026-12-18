@@ -133,7 +133,7 @@ class SendYourReportControllerSpec extends SpecBase {
           status(result) mustEqual SEE_OTHER
 
           redirectLocation(result).value mustEqual
-            controllers.routes.ReportSentController
+            controllers.routes.UnderConstructionController
               .onPageLoad()
               .url
 
@@ -186,7 +186,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
     "getStatus" - {
 
-      "must return OK with ReportSentController URL when ConversationId exists and file status is Accepted" in {
+      "must return OK with ReportSent page when ConversationId exists and file status is Accepted" in {
 
         val id = ConversationId(conversationId)
 
