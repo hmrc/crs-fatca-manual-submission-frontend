@@ -24,9 +24,9 @@ import play.api.i18n.Lang.logger
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import services.{ConfirmationEmailRecipientsService, ElectionsService, ViewFIService}
-import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.SummaryList
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import viewmodels.manual.ReportSentViewModel
+import viewmodels.manual.ReportSentViewModel.*
 import views.html.ReportSentView
 
 import java.time.{LocalDate, ZoneId}
@@ -62,24 +62,23 @@ class ReportSentController @Inject() (
             emailees     <- emailRecService.getEmailRecipients(fiId, request.fatcaId)
             hasElections <- electionsService.hasElections(fiId, reportingYear)
           } yield {
-            val showElectionsContent: Boolean =
-              !hasElections && isReportingYearValid(reportingYear)
-            val fileSummary: SummaryList =
-              ReportSentViewModel.getSummaryRows(fiDetail, submittedFileDetails)
-            val emailContent: String =
-              ReportSentViewModel.getEmailConfirmationMessage(
-                isFiUser = fiDetail.IsFIUser,
-                emailRecipients = emailees
-              )
 
-            Ok(
-              view(
-                fileSummary,
-                emailContent,
-                showElectionsContent = showElectionsContent,
+            val viewModel =
+              ReportSentViewModel(
+                getSummaryRows(fiDetail, submittedFileDetails),
+                emailContent = getEmailConfirmationMessage(
+                  isFiUser = fiDetail.IsFIUser,
+                  emailRecipients = emailees
+                ),
+                showElectionsContent = !hasElections && isReportingYearValid(reportingYear),
                 reportingYear = reportingYear,
                 fiId = submittedFileDetails.sendingCompanyIn,
-                fiName = fiDetail.FIName
+                fiName = fiDetail.FIName,
+                regime = request.reportId.regime.value
+              )
+            Ok(
+              view(
+                viewModel
               )
             )
           }

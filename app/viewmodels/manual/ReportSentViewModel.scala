@@ -23,6 +23,15 @@ import play.api.i18n.Messages
 import uk.gov.hmrc.govukfrontend.views.Aliases.{Text, Value}
 import uk.gov.hmrc.govukfrontend.views.viewmodels.summarylist.{Key, SummaryList, SummaryListRow}
 
+case class ReportSentViewModel(summaryRows: SummaryList,
+                               emailContent: String,
+                               showElectionsContent: Boolean,
+                               reportingYear: Int,
+                               fiId: String,
+                               fiName: String,
+                               regime: String
+)
+
 object ReportSentViewModel {
 
   def getSummaryRows(fiDetail: FIDetail, submittedFileDetails: FileDetails)(implicit messages: Messages): SummaryList =
@@ -54,7 +63,7 @@ object ReportSentViewModel {
             content = Text(messages("reportSent.reportingPeriod.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(submittedFileDetails.reportingPeriod.toString))
+          value = Value(content = Text(messages("reportSent.reportingPeriod.value", submittedFileDetails.reportingPeriod.getYear)))
         )
       )
     )

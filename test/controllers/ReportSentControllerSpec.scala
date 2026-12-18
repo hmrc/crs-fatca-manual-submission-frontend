@@ -93,16 +93,17 @@ class ReportSentControllerSpec extends SpecBase {
             isFiUser = fiDetail.IsFIUser,
             emailRecipients = emailRecipients
           )
-
-          status(result) mustEqual OK
-          contentAsString(result) mustEqual view(
+          val viewModel = ReportSentViewModel(
             summaryList,
             emailContent,
             showElectionsContent = showElectionsContent,
             reportingYear = reportingYear,
             fiId = testFileDetails.sendingCompanyIn,
-            fiName = fiDetail.FIName
-          )(request, messages(application)).toString
+            fiName = fiDetail.FIName,
+            regime = "CRS"
+          )
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual view(viewModel)(request, messages(application)).toString
         }
       }
 

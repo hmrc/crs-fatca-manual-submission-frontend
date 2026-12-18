@@ -15,6 +15,7 @@
  *@
 
 @import config.FrontendAppConfig
+@import viewmodels.manual.ReportSentViewModel
 
 @this(
         layout: templates.Layout,
@@ -27,22 +28,22 @@
         config: FrontendAppConfig
 )
 
-@(fileSummary: SummaryList, emailContent: String, showElectionsContent:Boolean, reportingYear:Int , fiId:String, fiName:String)(implicit request: Request[_], messages: Messages)
+@(viewModel: ReportSentViewModel)(implicit request: Request[_], messages: Messages)
 
-@layout(pageTitle = titleNoForm(messages("reportSent.title")), showBackLink = false) {
+@layout(pageTitle = titleNoForm(messages("reportSent.title", viewModel.regime)), showBackLink = false) {
 
     @govukPanel(
-        Panel(title = Text(messages("reportSent.heading")),
+        Panel(title = Text(messages("reportSent.heading", viewModel.regime)),
         content = HtmlContent(s"<strong>${messages("reportSent.panel.dateTime")}</strong>")
     ))
-    @govukSummaryList(fileSummary)
+    @govukSummaryList(viewModel.summaryRows)
 
-    @para("reportSent.para.1", Seq(emailContent))
-    @if(showElectionsContent) {
+    @para("reportSent.para.1", Seq(viewModel.emailContent))
+    @if(viewModel.showElectionsContent) {
         @para(
             "reportSent.para.elections",
-            htmlArgs = Seq(link(href=controllers.elections.routes.ManageElectionsController.onPageLoad(reportingYear, fiId).url,
-                messages("reportSent.para.elections.link", fiName), asPara = false)))
+            htmlArgs = Seq(link(href=controllers.elections.routes.ManageElectionsController.onPageLoad(viewModel.reportingYear, viewModel.fiId).url,
+                messages("reportSent.para.elections.link", viewModel.fiName), asPara = false)))
     }
     @heading(messages("reportSent.h2.1"), level = "h2", size = "m")
     @para("reportSent.para.2")
