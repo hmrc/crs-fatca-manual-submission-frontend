@@ -226,7 +226,7 @@ class SendYourReportControllerSpec extends SpecBase {
         }
       }
 
-      "must return OK and return no content when status is Pending" in {
+      "must return OK and return UnderConstruction page when status is Pending" in {
         val id = ConversationId(conversationId)
 
         val updatedUA = ua
@@ -255,7 +255,7 @@ class SendYourReportControllerSpec extends SpecBase {
 
           val result = route(application, request).value
 
-          status(result) mustEqual NO_CONTENT
+          status(result) mustEqual OK
         }
       }
 

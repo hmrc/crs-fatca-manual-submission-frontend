@@ -20,7 +20,7 @@ import connectors.{DatabaseConnector, FileDetailsConnector}
 import controllers.Execution.trampoline
 import controllers.actions.*
 import controllers.routes
-import models.fileDetails.{Accepted as FileStatusAccepted, Pending, Rejected, RejectedSDES}
+import models.fileDetails.{Accepted as FileStatusAccepted, Pending, Rejected}
 import models.manual.ConversationId
 import models.{ReportId, TypeOfReport}
 import pages.manual.ConversationIdPage
@@ -83,7 +83,7 @@ class SendYourReportController @Inject() (
             case Some(FileStatusAccepted) =>
               Future.successful(Ok(Json.obj("url" -> routes.ReportSentController.onPageLoad().url)))
             case Some(Pending) =>
-              Future.successful(NoContent)
+              Future.successful(Ok(Json.obj("url" -> routes.UnderConstructionController.onPageLoad().url)))
             case Some(Rejected) =>
               logger.error(s"Rejected with business errors for conversation id $conversationId")
               Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
