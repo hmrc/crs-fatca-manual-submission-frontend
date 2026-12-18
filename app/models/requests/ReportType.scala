@@ -16,6 +16,7 @@
 
 package models.requests
 
+import play.api.i18n.Messages
 import play.api.libs.json.*
 
 sealed trait ReportType
@@ -98,3 +99,23 @@ object FATCAReportType:
 
     override def writes(value: FATCAReportType): JsValue = JsString(toJson(value))
   }
+
+def reportTypeInformationMessage(reportType: ReportType)(implicit messages: Messages): String = {
+  val key = reportType match
+    case CRSReportType.TestData                                        => "reportType.crs.testData"
+    case CRSReportType.NilReport                                       => "reportType.crs.nilReport"
+    case CRSReportType.NewInformation                                  => "reportType.crs.newInformation"
+    case CRSReportType.CorrectedInformationForExistingReport           => "reportType.crs.correctedInformationForExistingReport"
+    case CRSReportType.CorrectedAndDeletedInformationForExistingReport => "reportType.crs.correctedAndDeletedInformationForExistingReport"
+    case CRSReportType.DeletedInformationForExistingReport             => "reportType.crs.deletedInformationForExistingReport"
+    case CRSReportType.AdditionalInformationForExistingReport          => "reportType.crs.additionalInformationForExistingReport"
+    case CRSReportType.DeletionOfExistingReport                        => "reportType.crs.deletionOfExistingReport"
+    case FATCAReportType.TestData                                      => "reportType.fatca.testData"
+    case FATCAReportType.NilReport                                     => "reportType.fatca.nilReport"
+    case FATCAReportType.NewInformation                                => "reportType.fatca.newInformation"
+    case FATCAReportType.CorrectedInformationForExistingReport         => "reportType.fatca.correctedInformationForExistingReport"
+    case FATCAReportType.AmendedInformationForExistingReport           => "reportType.fatca.amendedInformationForExistingReport"
+    case FATCAReportType.VoidReport                                    => "reportType.empty"
+
+  messages(key)
+}
