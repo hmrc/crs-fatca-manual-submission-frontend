@@ -87,14 +87,10 @@ class SendYourReportController @Inject() (
             case Some(Rejected) =>
               logger.error(s"Rejected with business errors for conversation id $conversationId")
               Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
-            case Some(RejectedSDES) =>
-              logger.error(s"SDES rejected submission for conversation id $conversationId")
-              Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
             case _ =>
               logger.error(s"unexpected status returned for conversationId $conversationId")
               Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
           }
-
         case None =>
           logger.error("ConversationId is empty")
           Future.successful(InternalServerError)

@@ -20,7 +20,7 @@ import base.SpecBase
 import connectors.{DatabaseConnector, FileDetailsConnector}
 import models.SubmissionsConstants.CRS
 import models.TypeOfReport.NilReport
-import models.fileDetails.{Accepted, Pending, Rejected, RejectedSDES}
+import models.fileDetails.{Accepted, Pending, Rejected}
 import models.manual.ConversationId
 import models.{ReportId, UserAnswers}
 import org.mockito.ArgumentMatchers.{any, argThat}
@@ -271,45 +271,6 @@ class SendYourReportControllerSpec extends SpecBase {
 
         when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
           .thenReturn(Future.successful(Some(Rejected)))
-
-        val application =
-          applicationBuilder(maybeUserAnswers = Some(updatedUA))
-            .overrides(
-              bind[FileDetailsConnector].toInstance(mockFileDetailsConnector)
-            )
-            .build()
-
-        running(application) {
-
-          val request = FakeRequest(
-            GET,
-            controllers.manual.routes.SendYourReportController.getStatus.url
-          )
-
-          val result = route(application, request).value
-
-          status(result) mustEqual OK
-
-          contentAsJson(result) mustEqual Json.obj(
-            "url" -> controllers.routes.JourneyRecoveryController
-              .onPageLoad()
-              .url
-          )
-        }
-      }
-
-      "must return OK and return journey recovery when file status is RejectedSdes" in {
-        val id = ConversationId(conversationId)
-
-        val updatedUA = ua
-          .setWithReportId(
-            ConversationIdPage(reportId),
-            id
-          )
-          .get
-
-        when(mockFileDetailsConnector.getStatus(any[ConversationId]())(using any[HeaderCarrier], any[ExecutionContext]))
-          .thenReturn(Future.successful(Some(RejectedSDES)))
 
         val application =
           applicationBuilder(maybeUserAnswers = Some(updatedUA))
