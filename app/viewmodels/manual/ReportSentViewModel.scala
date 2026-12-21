@@ -63,7 +63,7 @@ object ReportSentViewModel {
             content = Text(messages("reportSent.reportingPeriod.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(messages("reportSent.reportingPeriod.value", submittedFileDetails.reportingPeriod.getYear)))
+          value = Value(content = Text(messages("reportSent.reportingPeriod.value", submittedFileDetails.reportingPeriod.getYear.toString)))
         )
       )
     )
