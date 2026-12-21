@@ -18,7 +18,9 @@ package controllers.manual.reportdetails
 
 import connectors.DatabaseConnector
 import controllers.actions.*
-import models.{ReportId, UserAnswers}
+import models.SubmissionsConstants.FAILED
+import models.TypeOfReport.{Information, NilReport}
+import models.{ReportId, TypeOfReport, UserAnswers}
 import pages.*
 import pages.manual.FINamePage
 import pages.manual.reportdetails.{CrsOrFatcaPage, DraftReportTypePage, ReportingYearPage, TypeOfReportPage}
@@ -26,6 +28,8 @@ import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import repositories.SessionRepository
+import services.SubmissionHistoryService
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import views.html.ReportDetailsCheckAnswersView
@@ -42,7 +46,8 @@ class ReportDetailsCheckAnswersController @Inject() (
   view: ReportDetailsCheckAnswersView,
   dbConnector: DatabaseConnector,
   sessionRepository: SessionRepository,
-  util: CheckAnswersViewModel
+  util: CheckAnswersViewModel,
+  submissionHistoryService: SubmissionHistoryService
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport
@@ -73,20 +78,52 @@ class ReportDetailsCheckAnswersController @Inject() (
 
       reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))) {
         (reportId, fiName, reportType) =>
-          (for {
-            dbAnswers           <- dbConnector.get().map(_.getOrElse(UserAnswers(request.fatcaId)))
-            dbAnswersWithFiName <- Future.fromTry(dbAnswers.set(FINamePage()(reportId), fiName))
-            dbAnswersWithType   <- Future.fromTry(dbAnswersWithFiName.set(DraftReportTypePage(reportId), reportType))
-            updatedFeAnswer     <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
-            _                   <- dbConnector.set(dbAnswersWithType)
-            _                   <- sessionRepository.set(updatedFeAnswer)
-          } yield Redirect(controllers.manual.routes.SendAReportController.onPageLoad().url))
-            .recover {
-              case err =>
-                logger.error("Failed to process onSaveAndContinue request", err)
-                Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
-            }
+          draftExistRedirect(reportId, reportType).flatMap {
+            case Some(redirect) => Future.successful(redirect)
+            case _ =>
+              (for {
+                dbAnswers <- dbConnector.get().map(_.getOrElse(UserAnswers(request.fatcaId)))
+                dbAnswersWithFiName <- Future.fromTry(dbAnswers.set(FINamePage()(reportId), fiName))
+                dbAnswersWithType <- Future.fromTry(dbAnswersWithFiName.set(DraftReportTypePage(reportId), reportType))
+                updatedFeAnswer <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
+                _ <- dbConnector.set(dbAnswersWithType)
+                _ <- sessionRepository.set(updatedFeAnswer)
+              } yield Redirect(controllers.manual.routes.SendAReportController.onPageLoad().url))
+                .recover {
+                  case err =>
+                    logger.error("Failed to process onSaveAndContinue request", err)
+                    Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                }
+          }
       }
   }
+
+  private def draftExistRedirect(reportId: ReportId, reportType: TypeOfReport)(implicit
+    hc: HeaderCarrier
+  ): Future[Option[Result]] =
+    submissionHistoryService
+      .getSubmissionHistory(reportId.fiId)
+      .flatMap {
+        response =>
+          reportType match {
+            case NilReport =>
+              val nilList = response.submissionsList.filter {
+                report =>
+                  report.isNilReport && report.fiId == reportId.fiId &&
+                  report.reportingYear.toInt == reportId.reportingYear && report.regime == reportId.regime &&
+                  report.submissionStatus != FAILED
+              }
+              if (nilList.nonEmpty) {
+                Future.successful(Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad())))
+              } else Future.successful(None)
+            case Information =>
+              Future.successful(None)
+          }
+      }
+      .recover {
+        case e =>
+          logger.error(s"no data found for ${reportId.fiId} ${e.getMessage}")
+          Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+      }
 
 }
