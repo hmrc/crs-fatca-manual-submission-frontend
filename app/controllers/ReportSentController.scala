@@ -18,6 +18,7 @@ package controllers
 
 import connectors.FileDetailsConnector
 import controllers.actions.*
+import models.TypeOfReport.NilReport
 import models.manual.ConversationId
 import pages.manual.ConversationIdPage
 import play.api.i18n.Lang.logger
@@ -25,6 +26,7 @@ import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import services.{ConfirmationEmailRecipientsService, ElectionsService, ViewFIService}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
+import utils.DateTimeFormats.formatReportSentSubmitted
 import viewmodels.manual.ReportSentViewModel
 import viewmodels.manual.ReportSentViewModel.*
 import views.html.ReportSentView
@@ -61,11 +63,12 @@ class ReportSentController @Inject() (
             fiDetail     <- viewFIService.getFIDetail(request.fatcaId, fiId)
             emailees     <- emailRecService.getEmailRecipients(fiId, request.fatcaId)
             hasElections <- electionsService.hasElections(fiId, reportingYear)
+            isNilReport = request.reportId.reportType.contains(NilReport)
           } yield {
 
             val viewModel =
               ReportSentViewModel(
-                getSummaryRows(fiDetail, submittedFileDetails),
+                getSummaryRows(fiDetail, submittedFileDetails, isNilReport),
                 emailContent = getEmailConfirmationMessage(
                   isFiUser = fiDetail.IsFIUser,
                   emailRecipients = emailees
@@ -74,7 +77,8 @@ class ReportSentController @Inject() (
                 reportingYear = reportingYear,
                 fiId = submittedFileDetails.sendingCompanyIn,
                 fiName = fiDetail.FIName,
-                regime = request.reportId.regime.value
+                regime = submittedFileDetails.messageType.toDisplayString,
+                submitted = formatReportSentSubmitted(submittedFileDetails.submitted)
               )
             Ok(
               view(

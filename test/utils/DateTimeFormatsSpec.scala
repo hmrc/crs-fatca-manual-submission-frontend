@@ -19,7 +19,7 @@ package utils
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import play.api.i18n.Lang
-import utils.DateTimeFormats.{dateTimeFormat, formatTimeSent, formatTimeVoidSubmitted}
+import utils.DateTimeFormats.{dateTimeFormat, formatReportSentSubmitted, formatTimeSent, formatTimeVoidSubmitted}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -74,6 +74,21 @@ class DateTimeFormatsSpec extends AnyFreeSpec with Matchers {
     }
     "must convert UTC to BST (UTC+1) in summer" in {
       LocalDateTime.of(2024, 7, 1, 13, 0).formatTimeVoidSubmitted mustEqual "on 1 July 2024 at 2:00pm"
+    }
+  }
+
+  ".formatReportSentSubmitted" - {
+    "must format 12:00am as midnight" in {
+      formatReportSentSubmitted(LocalDateTime.of(2024, 3, 6, 0, 0)) mustEqual "on 6 March 2024 at midnight"
+    }
+
+    "must format 12:00pm as midday" in {
+      formatReportSentSubmitted(LocalDateTime.of(2024, 3, 6, 12, 0)) mustEqual "on 6 March 2024 at midday"
+    }
+
+    "must format other times with lowercase am or pm" in {
+      formatReportSentSubmitted(LocalDateTime.of(2024, 3, 6, 9, 30)) mustEqual "on 6 March 2024 at 9:30am"
+      formatReportSentSubmitted(LocalDateTime.of(2024, 3, 6, 14, 30)) mustEqual "on 6 March 2024 at 2:30pm"
     }
   }
 }

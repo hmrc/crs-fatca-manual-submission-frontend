@@ -34,7 +34,7 @@
 
     @govukPanel(
         Panel(title = Text(messages("reportSent.heading", viewModel.regime)),
-        content = HtmlContent(s"<strong>${messages("reportSent.panel.dateTime")}</strong>")
+        content = HtmlContent(s"<strong>${viewModel.submitted}</strong>")
     ))
     @govukSummaryList(viewModel.summaryRows)
 

@@ -1404,12 +1404,12 @@ sendYourReport.p1 = We’ll now check your {0} and send you to another page once
 sendYourReport.p2 = By sending this {0}, you are confirming that the information is correct and complete to the best of your knowledge.
 sendYourReport.status.p1 = We are checking your file
 
-reportSent.title = CRS report successfully sent
-reportSent.heading = CRS report successfully sent
-reportSent.panel.dateTime = on 4 December 2026 at 1:12pm
+reportSent.title = {0} report successfully sent
+reportSent.heading = {0} report successfully sent
 reportSent.reportInformation.key = Report information
 reportSent.messageRefId.key = MessageRefId information
-reportSent.messageRefId.value = Your new information has the MessageRefId {0}
+reportSent.messageRefId.value.new = Your new information has the MessageRefId {0}
+reportSent.messageRefId.value.nil = Your nil report was sent under MessageRefId {0}
 reportSent.reportingPeriod.value = Ending 31 December {0}
 reportSent.financialInstitution.key = Financial institution
 reportSent.reportingPeriod.key = Reporting period

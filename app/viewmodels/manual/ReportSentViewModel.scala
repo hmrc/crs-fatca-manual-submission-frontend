@@ -29,12 +29,14 @@ case class ReportSentViewModel(summaryRows: SummaryList,
                                reportingYear: Int,
                                fiId: String,
                                fiName: String,
-                               regime: String
+                               regime: String,
+                               submitted: String
 )
 
 object ReportSentViewModel {
 
-  def getSummaryRows(fiDetail: FIDetail, submittedFileDetails: FileDetails)(implicit messages: Messages): SummaryList =
+  def getSummaryRows(fiDetail: FIDetail, submittedFileDetails: FileDetails, isNilReport: Boolean)(implicit messages: Messages): SummaryList = {
+    val msgRefKey = if (isNilReport) "reportSent.messageRefId.value.nil" else "reportSent.messageRefId.value.new"
     SummaryList(
       rows = Seq(
         SummaryListRow(
@@ -49,7 +51,7 @@ object ReportSentViewModel {
             content = Text(messages("reportSent.messageRefId.key")),
             classes = "govuk-file-confirmation__key"
           ),
-          value = Value(content = Text(messages("reportSent.messageRefId.value", submittedFileDetails.messageRefId)))
+          value = Value(content = Text(messages(msgRefKey, submittedFileDetails.messageRefId)))
         ),
         SummaryListRow(
           key = Key(
@@ -67,6 +69,7 @@ object ReportSentViewModel {
         )
       )
     )
+  }
 
   def getEmailConfirmationMessage(isFiUser: Boolean, emailRecipients: Seq[String]): String = {
     val regFirstEmail: String          = emailRecipients.headOption.getOrElse("")

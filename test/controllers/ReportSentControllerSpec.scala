@@ -22,14 +22,15 @@ import models.ReportId
 import models.SubmissionsConstants.CRS
 import models.manual.ConversationId
 import org.mockito.ArgumentMatchersSugar.any
-import org.mockito.MockitoSugar.{never, verify, when}
+import org.mockito.Mockito.reset
+import org.mockito.MockitoSugar.{verify, when}
 import pages.ReportIdPage
 import pages.manual.ConversationIdPage
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import services.{ConfirmationEmailRecipientsService, ElectionsService, ViewFIService}
-import uk.gov.hmrc.http.HeaderCarrier
+import utils.DateTimeFormats.formatReportSentSubmitted
 import viewmodels.manual.ReportSentViewModel
 import views.html.ReportSentView
 
@@ -42,89 +43,100 @@ class ReportSentControllerSpec extends SpecBase {
   private val mockCERS: ConfirmationEmailRecipientsService = mock[ConfirmationEmailRecipientsService]
   private val mockVFIS: ViewFIService                      = mock[ViewFIService]
   private val mockES: ElectionsService                     = mock[ElectionsService]
-  implicit private val hc: HeaderCarrier                   = mock[HeaderCarrier]
   private val repId                                        = ReportId(CRS, 2025, None, "testFiID")
   private val convId                                       = ConversationId("someConvId")
 
   private val emailRecipients: Seq[String] = Seq("some@user.com")
 
+  override def beforeEach(): Unit = {
+    super.beforeEach()
+    reset(mockFDC, mockCERS, mockVFIS, mockES)
+  }
+
   private def stubServices(): Unit = {
-    when(mockFDC.getFileDetails(convId)(hc, ec))
+    when(mockFDC.getFileDetails(any())(any(), any()))
       .thenReturn(Future.successful(testFileDetails))
 
-    when(mockVFIS.getFIDetail("fatcaId", testFileDetails.sendingCompanyIn))
+    when(mockVFIS.getFIDetail(any(), any())(using any()))
       .thenReturn(Future.successful(fiDetail))
 
-    when(mockCERS.getEmailRecipients(fiDetail.FIID, "fatcaId"))
+    when(mockCERS.getEmailRecipients(any(), any())(any()))
       .thenReturn(Future.successful(emailRecipients))
 
-    when(mockES.hasElections(fiDetail.FIID, 2025))
+    when(mockES.hasElections(any(), any())(any(), any()))
       .thenReturn(Future.successful(true))
+  }
 
-    "ReportSent Controller" - {
+  "ReportSent Controller" - {
 
-      "must return OK and the correct view for a GET" in {
-        stubServices()
-        val ua = emptyUserAnswers
-          .withPage(ReportIdPage, repId)
-          .withPage(ConversationIdPage(repId), convId)
+    "must return OK and the correct view for a GET" in {
+      stubServices()
+      val ua = emptyUserAnswers
+        .withPage(ReportIdPage, repId)
+        .withPage(ConversationIdPage(repId), convId)
 
-        val application = applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(
-            bind[FileDetailsConnector].toInstance(mockFDC),
-            bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
-            bind[ViewFIService].toInstance(mockVFIS),
-            bind[ElectionsService].toInstance(mockES)
-          )
-          .build()
+      when(mockSessionRepository.get(any()))
+        .thenReturn(Future.successful(Some(ua)))
 
-        running(application) {
-          val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
-          val result  = route(application, request).value
-          val view    = application.injector.instanceOf[ReportSentView]
+      val application = applicationBuilder(maybeUserAnswers = Some(ua))
+        .overrides(
+          bind[FileDetailsConnector].toInstance(mockFDC),
+          bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
+          bind[ViewFIService].toInstance(mockVFIS),
+          bind[ElectionsService].toInstance(mockES)
+        )
+        .build()
 
-          val reportingYear = testFileDetails.reportingPeriod.getYear
-          val showElectionsContent =
-            !testFileDetails.electionSubmitted.contains(true) &&
-              reportingYear >= (LocalDate.now(ZoneId.of("Europe/London")).getYear - 12)
+      running(application) {
+        val request     = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
+        val result      = route(application, request).value
+        val view        = application.injector.instanceOf[ReportSentView]
+        val appMessages = messages(application)
 
-          val summaryList = ReportSentViewModel.getSummaryRows(fiDetail, testFileDetails)
-          val emailContent = ReportSentViewModel.getEmailConfirmationMessage(
-            isFiUser = fiDetail.IsFIUser,
-            emailRecipients = emailRecipients
-          )
-          val viewModel = ReportSentViewModel(
-            summaryList,
-            emailContent,
-            showElectionsContent = showElectionsContent,
-            reportingYear = reportingYear,
-            fiId = testFileDetails.sendingCompanyIn,
-            fiName = fiDetail.FIName,
-            regime = "CRS"
-          )
-          status(result) mustEqual OK
-          contentAsString(result) mustEqual view(viewModel)(request, messages(application)).toString
-        }
+        val reportingYear = testFileDetails.reportingPeriod.getYear
+        val showElectionsContent =
+          !testFileDetails.electionSubmitted.contains(true) &&
+            reportingYear >= (LocalDate.now(ZoneId.of("Europe/London")).getYear - 12)
+
+        val summaryList = ReportSentViewModel.getSummaryRows(fiDetail, testFileDetails, false)(appMessages)
+        val emailContent = ReportSentViewModel.getEmailConfirmationMessage(
+          isFiUser = fiDetail.IsFIUser,
+          emailRecipients = emailRecipients
+        )
+        val viewModel = ReportSentViewModel(
+          summaryList,
+          emailContent,
+          showElectionsContent = showElectionsContent,
+          reportingYear = reportingYear,
+          fiId = testFileDetails.sendingCompanyIn,
+          fiName = fiDetail.FIName,
+          regime = "CRS",
+          submitted = formatReportSentSubmitted(testFileDetails.submitted)
+        )
+        status(result) mustEqual OK
+        contentAsString(result) mustEqual view(viewModel)(request, appMessages).toString
       }
+    }
 
-      "must redirect to the error page when the conversation ID is missing" in {
-        val ua = emptyUserAnswers.withPage(ReportIdPage, repId)
-        val application = applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(
-            bind[FileDetailsConnector].toInstance(mockFDC),
-            bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
-            bind[ViewFIService].toInstance(mockVFIS)
-          )
-          .build()
+    "must redirect to the error page when the conversation ID is missing" in {
+      val ua = emptyUserAnswers.withPage(ReportIdPage, repId)
+      when(mockSessionRepository.get(any()))
+        .thenReturn(Future.successful(Some(ua)))
+      val application = applicationBuilder(maybeUserAnswers = Some(ua))
+        .overrides(
+          bind[FileDetailsConnector].toInstance(mockFDC),
+          bind[ConfirmationEmailRecipientsService].toInstance(mockCERS),
+          bind[ViewFIService].toInstance(mockVFIS)
+        )
+        .build()
 
-        running(application) {
-          val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
-          val result  = route(application, request).value
+      running(application) {
+        val request = FakeRequest(GET, routes.ReportSentController.onPageLoad().url)
+        val result  = route(application, request).value
 
-          status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
-          verify(mockFDC, never).getFileDetails(any())(any())
-        }
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
+        verify(mockFDC, org.mockito.Mockito.never()).getFileDetails(any())(any(), any())
       }
     }
   }
