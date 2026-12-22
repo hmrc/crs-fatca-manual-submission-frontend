@@ -415,7 +415,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         }
 
         val result = XMLValidator.validate(parsed, crsXsdPath)
-        println(result)
         result.isLeft mustBe false
       }
 
