@@ -49,17 +49,20 @@ object XmlMarshaller {
         .replaceAll("['’`]", "&apos;")
       Unparsed(escaped)
 
+  private def resCountryCodes(residency: TaxResidentInformation, repId: ReportId): NodeSeq =
+    <sfa:ResCountryCode>{residency.country.code}</sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true))
+
   private def taxIdToXml(residency: TaxResidentInformation, repId: ReportId, isIndividual: Boolean = false): NodeSeq =
-    <sfa:ResCountryCode>{residency.country.code}</sfa:ResCountryCode>.copy(prefix = repId.getChildPrefix(true)) ++ {
-      residency.taxIdentifierNumber
-        .map(
-          taxId =>
-            val tinLabel = if (isIndividual && repId.regime == CRS) "TIN" else repId.tinLabel
-            <sfa:TIN issuedBy={residency.country.code}>{taxId.escapeSpecialCharacters}</sfa:TIN>
-              .copy(prefix = repId.getChildPrefix(true), label = tinLabel)
-        )
-        .getOrElse(NodeSeq.Empty)
-    }
+    residency.taxIdentifierNumber
+      .map(
+        taxId =>
+          val tinLabel = if (isIndividual && repId.regime == CRS) "TIN" else repId.tinLabel
+          <sfa:TIN issuedBy={residency.country.code}>
+              {taxId.escapeSpecialCharacters}
+            </sfa:TIN>
+            .copy(prefix = repId.getChildPrefix(true), label = tinLabel)
+      )
+      .getOrElse(NodeSeq.Empty)
 
   private def wrapElement(elementName: String, reportId: ReportId)(children: NodeSeq): Elem =
     Elem(
@@ -166,8 +169,9 @@ object XmlMarshaller {
     val orgName = <sfa:Name>
         {organisation.name.escapeSpecialCharacters}
       </sfa:Name>.copy(prefix = reportId.getChildPrefix(true))
-    val taxIds: NodeSeq = NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, reportId)))
-    val partyContent    = taxIds ++ orgName ++ addressFix
+    val taxIds: NodeSeq =
+      NodeSeq.fromSeq(organisation.residency.flatMap(resCountryCodes(_, reportId))) ++ NodeSeq.fromSeq(organisation.residency.flatMap(taxIdToXml(_, reportId)))
+    val partyContent = taxIds ++ orgName ++ addressFix
 
     // CRS account holders: EquityInterestType*, SelfCert come before the party content
     val beforeParty: NodeSeq = organisation match {
@@ -274,11 +278,13 @@ object XmlMarshaller {
       case uk: UkAddress        => ukAddressToAddressFix(uk, reportId)
       case abroad: AddressNonUk => nonUkAddressToAddressFix(abroad, reportId)
     }
-    val isIndividual    = true
-    val individualName  = createNameType(individual.firstName, individual.lastName, reportId)
-    val birthInfo       = createBirthInfo(reportId, individual.birthDate, individual.country, individual.city, individual.region)
-    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(taxIdToXml(_, reportId, isIndividual)))
-    val personContent   = taxIds ++ individualName ++ addressFix ++ birthInfo
+    val isIndividual   = true
+    val individualName = createNameType(individual.firstName, individual.lastName, reportId)
+    val birthInfo      = createBirthInfo(reportId, individual.birthDate, individual.country, individual.city, individual.region)
+    val taxIds: NodeSeq = NodeSeq.fromSeq(individual.residency.flatMap(resCountryCodes(_, reportId))) ++ NodeSeq.fromSeq(
+      individual.residency.flatMap(taxIdToXml(_, reportId, isIndividual))
+    )
+    val personContent = taxIds ++ individualName ++ addressFix ++ birthInfo
 
     val beforeIndividual: NodeSeq = individual match {
       case accountHolder: CrsIndividualAccountHolder => crsAccountHolderToXml(accountHolder.selfCert, accountHolder.interestTypes)
