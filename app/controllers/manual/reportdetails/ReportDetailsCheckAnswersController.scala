@@ -82,12 +82,12 @@ class ReportDetailsCheckAnswersController @Inject() (
             case Some(redirect) => Future.successful(redirect)
             case _ =>
               (for {
-                dbAnswers <- dbConnector.get().map(_.getOrElse(UserAnswers(request.fatcaId)))
+                dbAnswers           <- dbConnector.get().map(_.getOrElse(UserAnswers(request.fatcaId)))
                 dbAnswersWithFiName <- Future.fromTry(dbAnswers.set(FINamePage()(reportId), fiName))
-                dbAnswersWithType <- Future.fromTry(dbAnswersWithFiName.set(DraftReportTypePage(reportId), reportType))
-                updatedFeAnswer <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
-                _ <- dbConnector.set(dbAnswersWithType)
-                _ <- sessionRepository.set(updatedFeAnswer)
+                dbAnswersWithType   <- Future.fromTry(dbAnswersWithFiName.set(DraftReportTypePage(reportId), reportType))
+                updatedFeAnswer     <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
+                _                   <- dbConnector.set(dbAnswersWithType)
+                _                   <- sessionRepository.set(updatedFeAnswer)
               } yield Redirect(controllers.manual.routes.SendAReportController.onPageLoad().url))
                 .recover {
                   case err =>

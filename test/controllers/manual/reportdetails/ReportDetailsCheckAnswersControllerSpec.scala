@@ -22,22 +22,55 @@ import controllers.manual.reportdetails.routes.ReportDetailsCheckAnswersControll
 import controllers.manual.routes.SendAReportController
 import controllers.routes.JourneyRecoveryController
 import models.CrsOrFatca.Crs
-import models.FiIdentifiers
+import models.SubmissionsConstants.{CRS, CRS703, MANUAL, PASSED, PENDING, RegimeType, SubmissionStatus}
+import models.{FiIdentifiers, ReadSubmissionResponseDetails, SubmittedReport}
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.{verify, when}
+import org.mockito.Mockito.{never, reset, verify, when}
 import pages.FiDetailsPage
 import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
+import services.SubmissionHistoryService
 import uk.gov.hmrc.http.InternalServerException
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import viewmodels.govuk.all.SummaryListViewModel
 import views.html.ReportDetailsCheckAnswersView
 
+import java.time.LocalDateTime
 import scala.concurrent.Future
 
 class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
+  val mockSubmissionHistoryService = mock[SubmissionHistoryService]
+
+  def submittedReport(isNilReport: Boolean = true,
+                      fiId: String = "TestfiID",
+                      submissionStatus: SubmissionStatus = PASSED,
+                      regime: RegimeType = CRS,
+                      reportingYear: String = "2026"
+  ): SubmittedReport =
+    SubmittedReport(
+      fiId,
+      "Some Fi Name",
+      "some.xml",
+      submissionStatus,
+      LocalDateTime.now(),
+      regime,
+      reportingYear: String,
+      "submissionCaseId",
+      MANUAL,
+      CRS703,
+      "messageRefId",
+      false,
+      None,
+      isNilReport
+    )
+
+  def readSubmissionResponseDetails(submittedReports: SubmittedReport*): ReadSubmissionResponseDetails =
+    ReadSubmissionResponseDetails(submittedReports.toList)
+
+  override def afterEach(): Unit =
+    reset(mockSubmissionHistoryService, mockSessionRepository)
 
   "ReportDetailsCheckAnswers Controller" - {
     val year   = 2026
@@ -72,14 +105,18 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
     "onSaveAndContinue" - {
 
       "must redirect to /send-a-report when saving data succeeds" in {
-        val mockDatabaseConnector = mock[DatabaseConnector]
-
+        val mockDatabaseConnector  = mock[DatabaseConnector]
+        val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(isNilReport = false))
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
 
         val application = applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(bind[DatabaseConnector].toInstance(mockDatabaseConnector))
+          .overrides(
+            bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+          )
           .build()
 
         running(application) {
@@ -90,6 +127,75 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
           redirectLocation(result).value mustEqual SendAReportController.onPageLoad().url
 
           verify(mockDatabaseConnector).set(any())(any())
+        }
+      }
+
+      "must redirect to /manual/problem/nil-report-already-sent  when nil report already exist for FiiD, reporting year and regime" in {
+        val useranswers = emptyUserAnswers
+          .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
+          .withPage(ReportingYearPage, 2025)
+          .withPage(CrsOrFatcaPage, Crs)
+          .withPage(pages.manual.reportdetails.TypeOfReportPage, models.TypeOfReport.NilReport)
+
+        val mockDatabaseConnector = mock[DatabaseConnector]
+
+        Seq(PASSED, PENDING).foreach {
+          submissionStatus =>
+            val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025", submissionStatus = submissionStatus))
+            when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
+            when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
+            when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+            when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+
+            val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
+              .overrides(
+                bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+                bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+              )
+              .build()
+
+            running(application) {
+              val request = FakeRequest(POST, ReportDetailsCheckAnswersController.onSaveAndContinue().url)
+              val result  = route(application, request).value
+
+              status(result) mustEqual SEE_OTHER
+              redirectLocation(result).value mustEqual controllers.routes.UnderConstructionController.onPageLoad().url
+
+              verify(mockDatabaseConnector, never()).set(any())(any())
+            }
+        }
+      }
+
+      "must redirect to journey recovery when submission history service fails" in {
+        val useranswers = emptyUserAnswers
+          .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
+          .withPage(ReportingYearPage, 2025)
+          .withPage(CrsOrFatcaPage, Crs)
+          .withPage(pages.manual.reportdetails.TypeOfReportPage, models.TypeOfReport.NilReport)
+
+        val mockDatabaseConnector = mock[DatabaseConnector]
+
+        val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025"))
+        when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
+        when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
+        when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.failed(new RuntimeException()))
+
+        val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
+          .overrides(
+            bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, ReportDetailsCheckAnswersController.onSaveAndContinue().url)
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual controllers.routes.JourneyRecoveryController.onPageLoad().url
+
+          verify(mockDatabaseConnector, never()).set(any())(any())
         }
       }
 
@@ -119,6 +225,8 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
             val report = models.ReportId(models.SubmissionsConstants.CRS, year, None, fiId)
             val other  = report.copy(fiId = "other-fi")
 
+            val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2015"))
+
             val existing = emptyUserAnswers.withPage(
               pages.manual.reportdetails.DraftReportTypePage(other),
               models.TypeOfReport.NilReport
@@ -129,11 +237,15 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
             when(connector.get()(any())).thenReturn(Future.successful(Some(existing)))
             when(connector.set(any())(any())).thenReturn(Future.successful(()))
             when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+            when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
 
             val answers = ua.withPage(pages.manual.reportdetails.TypeOfReportPage, reportType)
 
             val application = applicationBuilder(Some(answers))
-              .overrides(bind[DatabaseConnector].toInstance(connector))
+              .overrides(
+                bind[DatabaseConnector].toInstance(connector),
+                bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+              )
               .build()
 
             running(application) {
