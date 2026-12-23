@@ -159,7 +159,9 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
               val result  = route(application, request).value
 
               status(result) mustEqual SEE_OTHER
-              redirectLocation(result).value mustEqual controllers.routes.UnderConstructionController.onPageLoad().url
+              redirectLocation(result).value mustEqual controllers.manual.routes.NilReportAlreadySentController
+                .onPageLoad()
+                .url
 
               verify(mockDatabaseConnector, never()).set(any())(any())
             }
@@ -175,7 +177,6 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
 
         val mockDatabaseConnector = mock[DatabaseConnector]
 
-        val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025"))
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))

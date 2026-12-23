@@ -1403,3 +1403,9 @@ sendYourReport.heading = Send your {0}
 sendYourReport.p1 = We’ll now check your {0} and send you to another page once completed.
 sendYourReport.p2 = By sending this {0}, you are confirming that the information is correct and complete to the best of your knowledge.
 sendYourReport.status.p1 = We are checking your file
+
+nilReportAlreadySent.title = You have already sent a CRS nil report for the financial institution for {0}
+nilReportAlreadySent.heading = You have already sent a {0} nil report for {1} for {2}
+nilReportAlreadySent.paragraph = You cannot send more than one CRS nil report for the same financial institution and reporting year.
+nilReportAlreadySent.link1.txt = Check your report details for {0}
+nilReportAlreadySent.link2.txt = Back to manage reports for {0}

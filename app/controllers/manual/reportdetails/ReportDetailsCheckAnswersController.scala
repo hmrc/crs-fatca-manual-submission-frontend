@@ -114,7 +114,7 @@ class ReportDetailsCheckAnswersController @Inject() (
                   report.submissionStatus != FAILED
               }
               if (nilList.nonEmpty) {
-                Future.successful(Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad())))
+                Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())))
               } else Future.successful(None)
             case Information =>
               Future.successful(None)
