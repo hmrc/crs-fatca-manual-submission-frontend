@@ -17,7 +17,7 @@
 package connectors
 
 import config.FrontendAppConfig
-import models.ServiceErrors.{AddressLookup_Error, Other_Error}
+import models.ServiceErrors.AddressLookup_Error
 import models.SubmissionsConstants.CRFA
 import models.requests.LookupAddressByPostcode
 import models.response.AddressLookup
