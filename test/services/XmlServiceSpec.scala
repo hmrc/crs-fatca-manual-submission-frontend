@@ -50,12 +50,13 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
   val xmlService   = new XmlService(Clock.fixed(fixedInstant, ZoneOffset.UTC))
   val messageRefId = "some-message-ref-id"
 
-  private val residency: TaxResidentInformation = TaxResidentInformation(Country("GB", "United Kingdom"), taxIdentifierNumber = Some("12345"))
-  private val ukAddress                         = UkAddress("1 Street", None, "Leeds", None, "LS1 1AA", "GB")
-  private val payments                          = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
-  private val fatcaPayments                     = List(Payment(FATCADividends, AccountPaymentsAmount(Currency.GBP, "400")))
-  val selfCert                                  = models.manual.cpso.CpsoSelfCertification.NotReported
-  val accountBalance                            = AccountBalance(Currency.GBP, "200")
+  private val residency: TaxResidentInformation   = TaxResidentInformation(Country("GB", "United Kingdom"), taxIdentifierNumber = Some("12345"))
+  private val residencyUS: TaxResidentInformation = TaxResidentInformation(Country("US", "United States"), taxIdentifierNumber = Some("12345"))
+  private val ukAddress                           = UkAddress("1 Street", None, "Leeds", None, "LS1 1AA", "GB")
+  private val payments                            = List(Payment(CRSDividends, AccountPaymentsAmount(Currency.GBP, "400")))
+  private val fatcaPayments                       = List(Payment(FATCADividends, AccountPaymentsAmount(Currency.GBP, "400")))
+  val selfCert                                    = models.manual.cpso.CpsoSelfCertification.NotReported
+  val accountBalance                              = AccountBalance(Currency.GBP, "200")
 
   val sponsorWithFilerCategory = Sponsor(
     name = "FATCA Org",
@@ -100,7 +101,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
   val fatcaAccountHolder = FatcaAccountHolder(
     name = "FATCA Org",
     address = ukAddress,
-    residency = Seq(residency),
+    residency = Seq(residency, residencyUS),
     reportId = reportId.copy(regime = FATCA),
     accountHolderType = OwnerDocumented
   )
@@ -108,7 +109,7 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
   val crsOrganisationAccountHolder = CrsAccountHolder(
     name = "CRS Org Ltd",
     address = ukAddress,
-    residency = Seq(residency),
+    residency = Seq(residency, residencyUS),
     reportId = reportId,
     accountHolderType = PassiveWithMultiplePersons,
     interestTypes = Seq(BeneficiaryEquivalent),
@@ -414,7 +415,6 @@ class XmlServiceSpec extends SpecBase with XmlHelpers {
         }
 
         val result = XMLValidator.validate(parsed, crsXsdPath)
-
         result.isLeft mustBe false
       }
 

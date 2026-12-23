@@ -47,6 +47,15 @@ class ElectionsService @Inject() (connector: ElectionsConnector, sessionReposito
     _                     <- sessionRepository.set(UAWithoutElectionId)
   } yield ()
 
+  def hasElections(fiId: String, year: Int)(implicit hc: HeaderCarrier, messages: Messages): Future[Boolean] =
+    connector
+      .viewElections(fiId, Some(year))
+      .map(_.headOption)
+      .map {
+        case Some(elections) => true
+        case _               => false
+      }
+
   private def updateUA(userAnswers: UserAnswers, reportingYear: Int, fiName: String, fiId: String)(implicit electionsId: ElectionsId): Future[UserAnswers] =
     Future.fromTry(userAnswers.get(CRSContractsPage()) match {
       case Some(_) => userAnswers.removeAll(electionCRSPages).flatMap(_.set(ElectionsSentPage, ElectionsSent(CRS, reportingYear, fiName, fiId)))

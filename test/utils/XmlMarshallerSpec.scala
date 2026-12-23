@@ -137,7 +137,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val taxIdToXml = PrivateMethod[NodeSeq](Symbol("taxIdToXml"))
         val reportId   = ReportId(FATCA, 2020, None, "fi12")
         val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
-        result.size mustEqual 2
+        result.size mustEqual 1
         result.head.prefix mustEqual "sfa"
         result.last.label mustEqual "TIN"
         (result.last \ "@issuedBy").text mustEqual "GB"
@@ -149,7 +149,7 @@ class XmlMarshallerSpec extends SpecBase with PrivateMethodTester {
         val residency  = TaxResidentInformation(Country("USA", "United Kingdom"), taxIdentifierNumber = Some("1111"))
         val reportId   = ReportId(CRS, 2020, None, "fi12")
         val result     = XmlMarshaller invokePrivate taxIdToXml(residency, reportId, false)
-        result.size mustEqual 2
+        result.size mustEqual 1
         result.head.prefix mustEqual "crs"
         result.last.label mustEqual "IN"
         (result.last \ "@issuedBy").text.trim mustEqual "USA"

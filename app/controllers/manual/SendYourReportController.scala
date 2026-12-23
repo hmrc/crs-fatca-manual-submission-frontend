@@ -16,12 +16,13 @@
 
 package controllers.manual
 
-import connectors.DatabaseConnector
+import connectors.{DatabaseConnector, FileDetailsConnector}
 import controllers.Execution.trampoline
 import controllers.actions.*
 import controllers.routes
-import models.TypeOfReport
+import models.fileDetails.{Accepted as FileStatusAccepted, Pending, Rejected}
 import models.manual.ConversationId
+import models.{ReportId, TypeOfReport}
 import pages.manual.ConversationIdPage
 import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
@@ -39,6 +40,7 @@ class SendYourReportController @Inject() (
   actions: Actions,
   repository: DatabaseConnector,
   service: SubmissionService,
+  fileDetailsConnector: FileDetailsConnector,
   val controllerComponents: MessagesControllerComponents,
   view: SendYourReportView
 ) extends FrontendBaseController
@@ -47,14 +49,14 @@ class SendYourReportController @Inject() (
 
   def onPageLoad: Action[AnyContent] = actions.withReportIdRequired() {
     implicit request =>
-      val isNilReport = request.reportId.reportType == Some(TypeOfReport.NilReport)
+      val isNilReport = request.reportId.reportType.contains(TypeOfReport.NilReport)
       Ok(view(isNilReport))
   }
 
   def onSubmit(): Action[AnyContent] = actions.withReportIdRequired().async {
     implicit request =>
-      implicit val reportId = request.reportId
-      val userAnswers       = request.userAnswers
+      implicit val reportId: ReportId = request.reportId
+      val userAnswers                 = request.userAnswers
 
       service
         .submit(userAnswers, reportId, request.fatcaId)
@@ -76,14 +78,19 @@ class SendYourReportController @Inject() (
   def getStatus: Action[AnyContent] = actions.withReportIdRequired().async {
     implicit request =>
       request.userAnswers.get(ConversationIdPage(request.reportId)) match {
-        case Some(_) =>
-          Future.successful(
-            Ok(
-              Json.obj(
-                "url" -> routes.UnderConstructionController.onPageLoad().url
-              )
-            )
-          )
+        case Some(conversationId) =>
+          fileDetailsConnector.getStatus(conversationId) flatMap {
+            case Some(FileStatusAccepted) =>
+              Future.successful(Ok(Json.obj("url" -> routes.ReportSentController.onPageLoad().url)))
+            case Some(Pending) =>
+              Future.successful(Ok(Json.obj("url" -> routes.UnderConstructionController.onPageLoad().url)))
+            case Some(Rejected) =>
+              logger.error(s"Rejected with business errors for conversation id $conversationId")
+              Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
+            case _ =>
+              logger.error(s"unexpected status returned for conversationId $conversationId")
+              Future.successful(Ok(Json.obj("url" -> routes.JourneyRecoveryController.onPageLoad().url)))
+          }
         case None =>
           logger.error("ConversationId is empty")
           Future.successful(InternalServerError)

@@ -570,6 +570,10 @@ POST       /manual/cp-so/change-remove-cp-so                  controllers.manual
 
 GET        /manual/send-your-report                       controllers.manual.SendYourReportController.onPageLoad()
 POST       /manual/send-your-report                       controllers.manual.SendYourReportController.onSubmit()
+
 GET        /manual/check-status                           controllers.manual.SendYourReportController.getStatus
+
+GET        /manual/report-sent                                     controllers.ReportSentController.onPageLoad()
+
 
 GET        //manual/problem/nil-report-already-sent                       controllers.manual.NilReportAlreadySentController.onPageLoad()

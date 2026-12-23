@@ -17,11 +17,14 @@
 package base
 
 import models.SubmissionsConstants.{FATCA, FATCA1, PASSED}
+import models.fileDetails.{FileDetails, Pending}
+import models.manual.ConversationId
+import models.requests.{CRSReportType, MessageType}
 import models.response.{AddressDetails, FIDetail}
 import models.{SubmissionsConstants, SubmittedReport, UserAnswers}
 import uk.gov.hmrc.http.HeaderCarrier
 
-import java.time.LocalDateTime
+import java.time.{LocalDate, LocalDateTime}
 import scala.concurrent.ExecutionContext
 
 trait TestConstants {
@@ -64,6 +67,24 @@ trait TestConstants {
     PrimaryContactDetails = None,
     SecondaryContactDetails = None
   )
+
+  val testFileDetails: FileDetails =
+    FileDetails(
+      _id = ConversationId("test-conversation-id"),
+      enrolmentId = "someenrolmentId",
+      messageRefId = "somemessageRefId",
+      reportingEntityName = Some("Test Entity"),
+      status = Pending,
+      name = "test-file.xml",
+      submitted = LocalDateTime.of(2026, 1, 6, 12, 0, 0),
+      lastUpdated = LocalDateTime.of(2026, 1, 6, 12, 0, 0),
+      reportingPeriod = LocalDate.of(2026, 1, 1),
+      messageType = MessageType.CRS,
+      reportType = CRSReportType.NewInformation,
+      isManual = true,
+      sendingCompanyIn = "Some-company-in",
+      electionSubmitted = Some(true)
+    )
 
   val userAnswersId: String = "id"
 }
