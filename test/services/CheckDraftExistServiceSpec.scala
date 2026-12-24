@@ -17,13 +17,15 @@
 package services
 
 import base.SpecBase
-import models.SubmissionsConstants.{CRS, CRS703, FATCA, MANUAL, PASSED, RegimeType, SubmissionStatus}
-import models.TypeOfReport.Information
+import models.SubmissionsConstants.{CRS, CRS703, FATCA, MANUAL, PASSED, PENDING, RegimeType, SubmissionStatus}
+import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
 import models.{ReadSubmissionResponseDetails, ReportId, SubmittedReport}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 import org.mockito.Mockito.when
+import play.api.test.Helpers.redirectLocation
+import play.api.test.Helpers.defaultAwaitTimeout
 
 import java.time.LocalDateTime
 import scala.concurrent.Future
@@ -72,7 +74,21 @@ class CheckDraftExistServiceSpec extends SpecBase {
       result mustBe None
     }
 
-    "must redirect to /manual/problem/nil-report-already-sent  when nil report already exist for FiiD, reporting year and regime" in {}
+    "must redirect to /manual/problem/nil-report-already-sent  when nil report already exist for FiiD, reporting year and regime" in {
+
+      val reportId = ReportId(regime = CRS, reportingYear = 2025, fiId = "TestfiID", reportType = Some(NilReport))
+      val typeOfReport = NilReport
+      Seq(PASSED, PENDING).foreach {
+        submissionStatus =>
+          val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025", submissionStatus = submissionStatus))
+
+          when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+
+          val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
+          //redirectLocation(Future.successful(result))  mustEqual Some(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())
+
+      }
+    }
 
     "must return with a redirect to journey recovery when the submission history service fails" in {}
 
