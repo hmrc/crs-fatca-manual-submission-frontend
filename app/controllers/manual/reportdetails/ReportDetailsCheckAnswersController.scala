@@ -18,8 +18,6 @@ package controllers.manual.reportdetails
 
 import connectors.DatabaseConnector
 import controllers.actions.*
-import models.SubmissionsConstants.FAILED
-import models.TypeOfReport.{Information, NilReport}
 import models.{ReportId, TypeOfReport, UserAnswers}
 import pages.*
 import pages.manual.FINamePage
@@ -28,8 +26,7 @@ import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import repositories.SessionRepository
-import services.SubmissionHistoryService
-import uk.gov.hmrc.http.HeaderCarrier
+import services.CheckDraftExistService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import views.html.ReportDetailsCheckAnswersView
@@ -47,7 +44,7 @@ class ReportDetailsCheckAnswersController @Inject() (
   dbConnector: DatabaseConnector,
   sessionRepository: SessionRepository,
   util: CheckAnswersViewModel,
-  submissionHistoryService: SubmissionHistoryService
+  checkDraftExistService: CheckDraftExistService
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
     with I18nSupport
@@ -78,7 +75,7 @@ class ReportDetailsCheckAnswersController @Inject() (
 
       reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))) {
         (reportId, fiName, reportType) =>
-          draftExistRedirect(reportId, reportType).flatMap {
+          checkDraftExistService.draftExistRedirect(reportId, reportType).flatMap {
             case Some(redirect) => Future.successful(redirect)
             case _ =>
               (for {
@@ -97,33 +94,4 @@ class ReportDetailsCheckAnswersController @Inject() (
           }
       }
   }
-
-  private def draftExistRedirect(reportId: ReportId, reportType: TypeOfReport)(implicit
-    hc: HeaderCarrier
-  ): Future[Option[Result]] =
-    submissionHistoryService
-      .getSubmissionHistory(reportId.fiId)
-      .flatMap {
-        response =>
-          reportType match {
-            case NilReport =>
-              val nilList = response.submissionsList.filter {
-                report =>
-                  report.isNilReport && report.fiId == reportId.fiId &&
-                  report.reportingYear.toInt == reportId.reportingYear && report.regime == reportId.regime &&
-                  report.submissionStatus != FAILED
-              }
-              if (nilList.nonEmpty) {
-                Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())))
-              } else Future.successful(None)
-            case Information =>
-              Future.successful(None)
-          }
-      }
-      .recover {
-        case e =>
-          logger.error(s"no data found for ${reportId.fiId} ${e.getMessage}")
-          Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
-      }
-
 }
