@@ -40,9 +40,10 @@ class NilReportAlreadySentViewSpec extends SpecBase {
   private val fiName                      = "Some Fi Name"
   private val reportingPeriod             = 2016
   private val regimeType                  = CRS
+  private val fiId                        = "Fi Id"
 
   " NilReportAlreadySentView" - {
-    val renderedHtml: HtmlFormat.Appendable = view(fiName, reportingPeriod, regimeType)
+    val renderedHtml: HtmlFormat.Appendable = view(fiName, reportingPeriod, regimeType, fiId)
 
     lazy val doc = Jsoup.parse(renderedHtml.body)
 
@@ -62,7 +63,7 @@ class NilReportAlreadySentViewSpec extends SpecBase {
       links must contain("Back to manage reports for Some Fi Name")
 
       linkHref must contain("/crs-fatca-manual-submission-frontend/manual/report-details/check-answers")
-      linkHref must contain("http://localhost:10033/manage-your-crs-and-fatca-financial-institutions")
+      linkHref must contain("/crs-fatca-manual-submission-frontend/manage-reports-for-2016?fiId=Fi+Id")
     }
   }
 }

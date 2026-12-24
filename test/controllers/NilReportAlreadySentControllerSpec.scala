@@ -29,11 +29,12 @@ import views.html.manual.NilReportAlreadySentView
 class NilReportAlreadySentControllerSpec extends SpecBase {
 
   val fiName     = "Fi Name"
+  val fiId       = "fi id"
   val reportYear = 2016
   "NilReportAlreadySent Controller" - {
 
     val ua = emptyUserAnswers
-      .withPage(FiDetailsPage, FiIdentifiers("fi id", fiName))
+      .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
       .withPage(ReportingYearPage, reportYear)
       .withPage(CrsOrFatcaPage, Crs)
 
@@ -49,7 +50,7 @@ class NilReportAlreadySentControllerSpec extends SpecBase {
         val view = application.injector.instanceOf[NilReportAlreadySentView]
 
         status(result) mustEqual OK
-        contentAsString(result) mustEqual view(fiName, reportYear, CRS)(request, messages(application)).toString
+        contentAsString(result) mustEqual view(fiName, reportYear, CRS, fiId)(request, messages(application)).toString
       }
     }
   }

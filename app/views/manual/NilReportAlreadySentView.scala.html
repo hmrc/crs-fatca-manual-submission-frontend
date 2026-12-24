@@ -24,7 +24,7 @@
          link: components.Link,
 )
 
-@(fiName: String, reportingPeriod: Int, regimeType: RegimeType)(implicit request: Request[_], messages: Messages)
+@(fiName: String, reportingPeriod: Int, regimeType: RegimeType, fiId: String)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = titleNoForm(messages("nilReportAlreadySent.title", reportingPeriod.toString))) {
 
@@ -38,6 +38,6 @@
     @link(href=controllers.manual.reportdetails.routes.ReportDetailsCheckAnswersController.onPageLoad().url, message = messages("nilReportAlreadySent.link1.txt", fiName))
   </p>
   <p>
-    @link(appConfig.manageReportsLink, message = messages("nilReportAlreadySent.link2.txt", fiName), id = Some("manage-reports-link"))
+    @link(href = controllers.routes.ViewSubmissionsController.onPageLoad(reportingPeriod, fiId).url, message = messages("nilReportAlreadySent.link2.txt", fiName), id = Some("manage-reports-link"))
   </p>
 }

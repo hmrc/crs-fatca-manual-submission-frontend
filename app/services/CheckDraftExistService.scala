@@ -16,8 +16,8 @@
 
 package services
 
-import models.SubmissionsConstants.{FAILED, RegimeType}
-import models.{ReportId, TypeOfReport}
+import models.SubmissionsConstants.FAILED
+import models.TypeOfReport
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
 import play.api.Logging

@@ -42,7 +42,7 @@ class NilReportAlreadySentController @Inject() (
         fiDetail   <- request.userAnswers.get(FiDetailsPage)
         year       <- request.userAnswers.get(ReportingYearPage)
         crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-      } yield Ok(view(fiDetail.fiName, year, crsOrFatca.toRegime)))
+      } yield Ok(view(fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId)))
         .getOrElse(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
   }
 }
