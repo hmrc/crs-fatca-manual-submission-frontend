@@ -574,3 +574,6 @@ POST       /manual/send-your-report                       controllers.manual.Sen
 GET        /manual/check-status                           controllers.manual.SendYourReportController.getStatus
 
 GET        /manual/report-sent                                     controllers.ReportSentController.onPageLoad()
+
+
+GET        //manual/problem/nil-report-already-sent                       controllers.manual.NilReportAlreadySentController.onPageLoad()

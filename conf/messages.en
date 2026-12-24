@@ -1439,3 +1439,9 @@ reportType.fatca.newInformation = New information
 reportType.fatca.correctedInformationForExistingReport = Corrected information for an existing report
 reportType.fatca.amendedInformationForExistingReport = Amended information for an existing report
 reportType.empty =
+
+nilReportAlreadySent.title = You have already sent a CRS nil report for the financial institution for {0}
+nilReportAlreadySent.heading = You have already sent a {0} nil report for {1} for {2}
+nilReportAlreadySent.paragraph = You cannot send more than one CRS nil report for the same financial institution and reporting year.
+nilReportAlreadySent.link1.txt = Check your report details for {0}
+nilReportAlreadySent.link2.txt = Back to manage reports for {0}

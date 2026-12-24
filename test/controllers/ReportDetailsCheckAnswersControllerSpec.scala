@@ -19,15 +19,16 @@ package controllers
 import base.SpecBase
 import connectors.DatabaseConnector
 import models.CrsOrFatca.Crs
-import models.FiIdentifiers
+import models.{FiIdentifiers, ReadSubmissionResponseDetails}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
-import org.mockito.Mockito.{verify, when}
+import org.mockito.Mockito.{reset, verify, when}
 import pages.FiDetailsPage
 import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
+import services.SubmissionHistoryService
 import uk.gov.hmrc.http.InternalServerException
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import viewmodels.govuk.all.SummaryListViewModel
@@ -36,6 +37,11 @@ import views.html.ReportDetailsCheckAnswersView
 import scala.concurrent.Future
 
 class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
+
+  val mockSubmissionHistoryService = mock[SubmissionHistoryService]
+
+  override def afterEach(): Unit =
+    reset(mockSubmissionHistoryService, mockSessionRepository)
 
   "ReportDetailsCheckAnswers Controller" - {
     val year   = 2026
@@ -79,9 +85,13 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(ReadSubmissionResponseDetails(List())))
 
         val application = applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(bind[DatabaseConnector].toInstance(mockDatabaseConnector))
+          .overrides(
+            bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+          )
           .build()
 
         running(application) {
@@ -102,12 +112,16 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
       "must redirect to JourneyRecoveryController when saving data fails" in {
         val mockDatabaseConnector = mock[DatabaseConnector]
 
+        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(ReadSubmissionResponseDetails(List())))
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any()))
           .thenReturn(Future.failed(new InternalServerException("Unable to save UserAnswer")))
 
         val application = applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(bind[DatabaseConnector].toInstance(mockDatabaseConnector))
+          .overrides(
+            bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+          )
           .build()
 
         running(application) {
