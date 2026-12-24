@@ -24,8 +24,7 @@ import models.{ReadSubmissionResponseDetails, ReportId, SubmittedReport}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 import org.mockito.Mockito.when
-import play.api.test.Helpers.redirectLocation
-import play.api.test.Helpers.defaultAwaitTimeout
+import play.api.mvc.Results.Redirect
 
 import java.time.LocalDateTime
 import scala.concurrent.Future
@@ -60,7 +59,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
 
   def readSubmissionResponseDetails(submittedReports: SubmittedReport*): ReadSubmissionResponseDetails =
     ReadSubmissionResponseDetails(submittedReports.toList)
-//case class ReportId(regime: RegimeType, reportingYear: Int, uploadedTime: Option[LocalDateTime] = None, fiId: String, reportType: Option[TypeOfReport] = None) {
+
   "CheckDraftExistService.draftExistRedirect" - {
     "must return a none value when there is no matching nil report" in {
       val reportId               = ReportId(regime = FATCA, reportingYear = 2016, fiId = "TestFiid", reportType = Some(Information))
@@ -76,7 +75,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
 
     "must redirect to /manual/problem/nil-report-already-sent  when nil report already exist for FiiD, reporting year and regime" in {
 
-      val reportId = ReportId(regime = CRS, reportingYear = 2025, fiId = "TestfiID", reportType = Some(NilReport))
+      val reportId     = ReportId(regime = CRS, reportingYear = 2025, fiId = "TestfiID", reportType = Some(NilReport))
       val typeOfReport = NilReport
       Seq(PASSED, PENDING).foreach {
         submissionStatus =>
@@ -85,12 +84,20 @@ class CheckDraftExistServiceSpec extends SpecBase {
           when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
 
           val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
-          //redirectLocation(Future.successful(result))  mustEqual Some(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())
-
+          result mustEqual Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))
       }
     }
 
-    "must return with a redirect to journey recovery when the submission history service fails" in {}
+    "must return with a redirect to journey recovery when the submission history service fails" in {
+      val reportId               = ReportId(regime = FATCA, reportingYear = 2016, fiId = "TestFiid", reportType = Some(Information))
+      val typeOfReport           = Information
+      val readSubmissionResponse = readSubmissionResponseDetails(submittedReport())
 
+      when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.failed(new RuntimeException()))
+
+      val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
+
+      result mustEqual Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+    }
   }
 }
