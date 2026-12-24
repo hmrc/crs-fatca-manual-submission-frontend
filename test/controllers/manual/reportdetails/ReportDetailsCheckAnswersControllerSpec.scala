@@ -22,7 +22,7 @@ import controllers.manual.reportdetails.routes.ReportDetailsCheckAnswersControll
 import controllers.manual.routes.SendAReportController
 import controllers.routes.JourneyRecoveryController
 import models.CrsOrFatca.Crs
-import models.SubmissionsConstants.{CRS, CRS703, MANUAL, PASSED, PENDING, RegimeType, SubmissionStatus}
+import models.SubmissionsConstants.{PASSED, PENDING, SubmissionStatus}
 import models.{FiIdentifiers, ReadSubmissionResponseDetails, SubmittedReport}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{never, reset, verify, when}
@@ -32,40 +32,16 @@ import play.api.inject.bind
 import play.api.mvc.Results.Redirect
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import services.{CheckDraftExistService, SubmissionHistoryService}
+import services.CheckDraftExistService
 import uk.gov.hmrc.http.InternalServerException
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import viewmodels.govuk.all.SummaryListViewModel
 import views.html.ReportDetailsCheckAnswersView
 
-import java.time.LocalDateTime
 import scala.concurrent.Future
 
 class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
   val mockCheckDraftExistService = mock[CheckDraftExistService]
-
-  def submittedReport(isNilReport: Boolean = true,
-                      fiId: String = "TestfiID",
-                      submissionStatus: SubmissionStatus = PASSED,
-                      regime: RegimeType = CRS,
-                      reportingYear: String = "2026"
-  ): SubmittedReport =
-    SubmittedReport(
-      fiId,
-      "Some Fi Name",
-      "some.xml",
-      submissionStatus,
-      LocalDateTime.now(),
-      regime,
-      reportingYear: String,
-      "submissionCaseId",
-      MANUAL,
-      CRS703,
-      "messageRefId",
-      false,
-      None,
-      isNilReport
-    )
 
   def readSubmissionResponseDetails(submittedReports: SubmittedReport*): ReadSubmissionResponseDetails =
     ReadSubmissionResponseDetails(submittedReports.toList)
@@ -106,8 +82,7 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
     "onSaveAndContinue" - {
 
       "must redirect to /send-a-report when saving data succeeds" in {
-        val mockDatabaseConnector  = mock[DatabaseConnector]
-        val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(isNilReport = false))
+        val mockDatabaseConnector = mock[DatabaseConnector]
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
@@ -142,11 +117,11 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
 
         Seq(PASSED, PENDING).foreach {
           submissionStatus =>
-            val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025", submissionStatus = submissionStatus))
             when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
             when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
             when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
-            when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any())).thenReturn(Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))))
+            when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any()))
+              .thenReturn(Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))))
 
             val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
               .overrides(
@@ -181,12 +156,13 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
-        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.failed(new RuntimeException()))
+        when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any()))
+          .thenReturn(Future.successful(Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))))
 
         val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
           .overrides(
             bind[DatabaseConnector].toInstance(mockDatabaseConnector),
-            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+            bind[CheckDraftExistService].toInstance(mockCheckDraftExistService)
           )
           .build()
 
@@ -227,8 +203,6 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
             val report = models.ReportId(models.SubmissionsConstants.CRS, year, None, fiId)
             val other  = report.copy(fiId = "other-fi")
 
-            val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2015"))
-
             val existing = emptyUserAnswers.withPage(
               pages.manual.reportdetails.DraftReportTypePage(other),
               models.TypeOfReport.NilReport
@@ -239,14 +213,14 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
             when(connector.get()(any())).thenReturn(Future.successful(Some(existing)))
             when(connector.set(any())(any())).thenReturn(Future.successful(()))
             when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
-            when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+            when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any())).thenReturn(Future.successful(None))
 
             val answers = ua.withPage(pages.manual.reportdetails.TypeOfReportPage, reportType)
 
             val application = applicationBuilder(Some(answers))
               .overrides(
                 bind[DatabaseConnector].toInstance(connector),
-                bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+                bind[CheckDraftExistService].toInstance(mockCheckDraftExistService)
               )
               .build()
 
