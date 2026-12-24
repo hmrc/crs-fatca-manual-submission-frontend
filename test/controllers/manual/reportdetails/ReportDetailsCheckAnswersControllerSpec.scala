@@ -41,7 +41,7 @@ import views.html.ReportDetailsCheckAnswersView
 import scala.concurrent.Future
 
 class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
-  val mockCheckDraftExistService = mock[CheckDraftExistService]
+  val mockCheckDraftExistService: CheckDraftExistService = mock[CheckDraftExistService]
 
   def readSubmissionResponseDetails(submittedReports: SubmittedReport*): ReadSubmissionResponseDetails =
     ReadSubmissionResponseDetails(submittedReports.toList)
