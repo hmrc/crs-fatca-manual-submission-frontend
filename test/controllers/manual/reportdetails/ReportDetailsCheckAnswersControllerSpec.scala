@@ -29,9 +29,10 @@ import org.mockito.Mockito.{never, reset, verify, when}
 import pages.FiDetailsPage
 import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
 import play.api.inject.bind
+import play.api.mvc.Results.Redirect
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import services.SubmissionHistoryService
+import services.{CheckDraftExistService, SubmissionHistoryService}
 import uk.gov.hmrc.http.InternalServerException
 import viewmodels.checkAnswers.manual.CheckAnswersViewModel
 import viewmodels.govuk.all.SummaryListViewModel
@@ -41,7 +42,7 @@ import java.time.LocalDateTime
 import scala.concurrent.Future
 
 class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
-  val mockSubmissionHistoryService = mock[SubmissionHistoryService]
+  val mockCheckDraftExistService = mock[CheckDraftExistService]
 
   def submittedReport(isNilReport: Boolean = true,
                       fiId: String = "TestfiID",
@@ -70,7 +71,7 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
     ReadSubmissionResponseDetails(submittedReports.toList)
 
   override def afterEach(): Unit =
-    reset(mockSubmissionHistoryService, mockSessionRepository)
+    reset(mockCheckDraftExistService, mockSessionRepository)
 
   "ReportDetailsCheckAnswers Controller" - {
     val year   = 2026
@@ -110,12 +111,12 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
         when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
         when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
         when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
-        when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+        when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any())).thenReturn(Future.successful(None))
 
         val application = applicationBuilder(maybeUserAnswers = Some(ua))
           .overrides(
             bind[DatabaseConnector].toInstance(mockDatabaseConnector),
-            bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+            bind[CheckDraftExistService].toInstance(mockCheckDraftExistService)
           )
           .build()
 
@@ -145,12 +146,12 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
             when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
             when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
             when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
-            when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+            when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any())).thenReturn(Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))))
 
             val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
               .overrides(
                 bind[DatabaseConnector].toInstance(mockDatabaseConnector),
-                bind[SubmissionHistoryService].toInstance(mockSubmissionHistoryService)
+                bind[CheckDraftExistService].toInstance(mockCheckDraftExistService)
               )
               .build()
 
