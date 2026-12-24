@@ -18,6 +18,7 @@ package controllers.manual.reportdetails
 
 import connectors.DatabaseConnector
 import controllers.actions.*
+import models.manual.CheckDraftExistRequest
 import models.{ReportId, TypeOfReport, UserAnswers}
 import pages.*
 import pages.manual.FINamePage
@@ -75,7 +76,7 @@ class ReportDetailsCheckAnswersController @Inject() (
 
       reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))) {
         (reportId, fiName, reportType) =>
-          checkDraftExistService.draftExistRedirect(reportId, reportType).flatMap {
+          checkDraftExistService.draftExistRedirect(CheckDraftExistRequest(reportId, reportType)).flatMap {
             case Some(redirect) => Future.successful(redirect)
             case _ =>
               (for {
