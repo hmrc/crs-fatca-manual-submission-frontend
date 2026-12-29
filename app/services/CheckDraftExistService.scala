@@ -17,7 +17,7 @@
 package services
 
 import models.SubmissionsConstants.FAILED
-import models.TypeOfReport
+import models.{SubmittedReport, TypeOfReport}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
 import play.api.Logging
@@ -31,8 +31,8 @@ import scala.concurrent.{ExecutionContext, Future}
 class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHistoryService) extends Logging {
 
   def draftExistRedirect(checkDraftExistRequest: CheckDraftExistRequest)(implicit
-    hc: HeaderCarrier,
-    ec: ExecutionContext
+                                                                         hc: HeaderCarrier,
+                                                                         ec: ExecutionContext
   ): Future[Option[Result]] =
     submissionHistoryService
       .getSubmissionHistory(checkDraftExistRequest.fiId)
@@ -42,9 +42,7 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
             case NilReport =>
               val nilList = response.submissionsList.filter {
                 report =>
-                  report.isNilReport && report.fiId == checkDraftExistRequest.fiId &&
-                  report.reportingYear.toInt == checkDraftExistRequest.reportingYear && report.regime == checkDraftExistRequest.regime &&
-                  report.submissionStatus != FAILED
+                  report.isNilReport && validateReportExist(report, checkDraftExistRequest)
               }
               if (nilList.nonEmpty) {
                 Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())))
@@ -58,5 +56,10 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
           logger.error(s"no data found for ${checkDraftExistRequest.fiId} ${e.getMessage}")
           Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
       }
+
+  def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
+    report.fiId == checkDraftExistRequest.fiId &&
+      report.reportingYear.toInt == checkDraftExistRequest.reportingYear && report.regime == checkDraftExistRequest.regime &&
+      report.submissionStatus != FAILED
 
 }
