@@ -76,7 +76,7 @@ class ReportDetailsCheckAnswersController @Inject() (
 
       reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))) {
         (reportId, fiName, reportType) =>
-          checkDraftExistService.draftExistRedirect(CheckDraftExistRequest(reportId, reportType)).flatMap {
+          checkDraftExistService.draftExistRedirect(CheckDraftExistRequest(reportId.fiId, reportId.regime, reportId.reportingYear, reportType)).flatMap {
             case Some(redirect) => Future.successful(redirect)
             case _ =>
               (for {
