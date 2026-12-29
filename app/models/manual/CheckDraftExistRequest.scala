@@ -20,9 +20,3 @@ import models.SubmissionsConstants.RegimeType
 import models.{ReportId, TypeOfReport}
 
 case class CheckDraftExistRequest(fiId: String, regime: RegimeType, reportingYear: Int, reportType: TypeOfReport)
-
-object CheckDraftExistRequest {
-
-  def apply(reportId: ReportId, reportType: TypeOfReport): CheckDraftExistRequest =
-    CheckDraftExistRequest(reportId.fiId, reportId.regime, reportId.reportingYear, reportType)
-}

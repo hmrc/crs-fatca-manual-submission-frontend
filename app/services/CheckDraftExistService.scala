@@ -64,9 +64,12 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
           Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
       }
 
-  private def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
-    report.fiId == checkDraftExistRequest.fiId &&
-      report.reportingYear.toInt == checkDraftExistRequest.reportingYear && report.regime == checkDraftExistRequest.regime &&
-      report.submissionStatus != FAILED
+  private def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean = {
+    val fiIdsEqual         = report.fiId == checkDraftExistRequest.fiId
+    val reportingYearEqual = report.reportingYear.toInt == checkDraftExistRequest.reportingYear
+    val regimeEqual        = report.regime == checkDraftExistRequest.regime
+
+    fiIdsEqual && reportingYearEqual && regimeEqual && report.submissionStatus != FAILED
+  }
 
 }
