@@ -58,10 +58,10 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
       }
 
   private def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean = {
-    val fiIdsEqual = report.fiId == checkDraftExistRequest.fiId
+    val fiIdsEqual         = report.fiId == checkDraftExistRequest.fiId
     val reportingYearEqual = report.reportingYear.toInt == checkDraftExistRequest.reportingYear
-    val regimeEqual = report.regime == checkDraftExistRequest.regime
-    
+    val regimeEqual        = report.regime == checkDraftExistRequest.regime
+
     fiIdsEqual && reportingYearEqual && regimeEqual && report.submissionStatus != FAILED
   }
 

@@ -34,9 +34,8 @@ class CheckDraftExistServiceSpec extends SpecBase {
 
   private val service = new CheckDraftExistService(mockSubmissionHistoryService)
 
-  override def afterEach(): Unit = {
+  override def afterEach(): Unit =
     reset(mockSubmissionHistoryService)
-  }
 
   private def submittedReportWith(
     isNilReport: Boolean = true,
