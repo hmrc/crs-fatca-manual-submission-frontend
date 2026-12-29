@@ -31,8 +31,8 @@ import scala.concurrent.{ExecutionContext, Future}
 class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHistoryService) extends Logging {
 
   def draftExistRedirect(checkDraftExistRequest: CheckDraftExistRequest)(implicit
-                                                                         hc: HeaderCarrier,
-                                                                         ec: ExecutionContext
+    hc: HeaderCarrier,
+    ec: ExecutionContext
   ): Future[Option[Result]] =
     submissionHistoryService
       .getSubmissionHistory(checkDraftExistRequest.fiId)
@@ -57,7 +57,7 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
           Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
       }
 
-  def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
+  private def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
     report.fiId == checkDraftExistRequest.fiId &&
       report.reportingYear.toInt == checkDraftExistRequest.reportingYear && report.regime == checkDraftExistRequest.regime &&
       report.submissionStatus != FAILED
