@@ -35,7 +35,6 @@ class CheckDraftExistServiceSpec extends SpecBase {
   private val service = new CheckDraftExistService(mockSubmissionHistoryService)
 
   override def afterEach(): Unit = {
-    super.afterEach()
     reset(mockSubmissionHistoryService)
   }
 
@@ -100,7 +99,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
           }
       }
 
-      val notBlocking: Seq[(String, SubmittedReport)] = Seq(
+      val notRedirectingScenarios: Seq[(String, SubmittedReport)] = Seq(
         "the matching submission is a new information report" -> submittedReportWith(isNilReport = false, fileType = CRS701),
         "the nil report is for a different reporting year"    -> submittedReportWith(reportingYear = "2024"),
         "the nil report is for a different regime"            -> submittedReportWith(regime = FATCA),
@@ -108,7 +107,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
         "the nil report failed"                               -> submittedReportWith(submissionStatus = FAILED)
       )
 
-      notBlocking.foreach {
+      notRedirectingScenarios.foreach {
         case (reason, report) =>
           s"must return None when $reason" in {
             withHistory(historyOf(report))

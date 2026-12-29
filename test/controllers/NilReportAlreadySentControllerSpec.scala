@@ -53,5 +53,20 @@ class NilReportAlreadySentControllerSpec extends SpecBase {
         contentAsString(result) mustEqual view(fiName, reportYear, CRS, fiId)(request, messages(application)).toString
       }
     }
+
+    "must go to journey recovery when useranswers is empty" in {
+      val application = applicationBuilder(maybeUserAnswers = None).build()
+
+      running(application) {
+        val request = FakeRequest(GET, manual.routes.NilReportAlreadySentController.onPageLoad().url)
+
+        val result = route(application, request).value
+
+        val view = application.injector.instanceOf[NilReportAlreadySentView]
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).get mustEqual controllers.routes.JourneyRecoveryController.onPageLoad().url
+      }
+    }
   }
 }
