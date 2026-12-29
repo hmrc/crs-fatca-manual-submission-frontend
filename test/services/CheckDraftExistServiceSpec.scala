@@ -40,13 +40,13 @@ class CheckDraftExistServiceSpec extends SpecBase {
   }
 
   private def submittedReportWith(
-                                   isNilReport: Boolean = true,
-                                   fiId: String = "TestfiID",
-                                   submissionStatus: SubmissionStatus = PASSED,
-                                   regime: RegimeType = CRS,
-                                   reportingYear: String = "2025",
-                                   fileType: SubmissionFileType = CRS703
-                                 ): SubmittedReport =
+    isNilReport: Boolean = true,
+    fiId: String = "TestfiID",
+    submissionStatus: SubmissionStatus = PASSED,
+    regime: RegimeType = CRS,
+    reportingYear: String = "2025",
+    fileType: SubmissionFileType = CRS703
+  ): SubmittedReport =
     SubmittedReport(
       fiId = fiId,
       fiName = "Some Fi Name",
@@ -68,11 +68,11 @@ class CheckDraftExistServiceSpec extends SpecBase {
     ReadSubmissionResponseDetails(reports.toList)
 
   private def request(
-                       reportType: TypeOfReport,
-                       regime: RegimeType = CRS,
-                       reportingYear: Int = 2025,
-                       fiId: String = "TestfiID"
-                     ): CheckDraftExistRequest =
+    reportType: TypeOfReport,
+    regime: RegimeType = CRS,
+    reportingYear: Int = 2025,
+    fiId: String = "TestfiID"
+  ): CheckDraftExistRequest =
     CheckDraftExistRequest(fiId, regime, reportingYear, reportType)
 
   private def withHistory(history: ReadSubmissionResponseDetails): Unit =
