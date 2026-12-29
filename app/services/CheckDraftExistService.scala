@@ -31,8 +31,8 @@ import scala.concurrent.{ExecutionContext, Future}
 class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHistoryService) extends Logging {
 
   def draftExistRedirect(checkDraftExistRequest: CheckDraftExistRequest)(implicit
-                                                                         hc: HeaderCarrier,
-                                                                         ec: ExecutionContext
+    hc: HeaderCarrier,
+    ec: ExecutionContext
   ): Future[Option[Result]] =
     submissionHistoryService
       .getSubmissionHistory(checkDraftExistRequest.fiId)
@@ -48,7 +48,14 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
                 Future.successful(Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad())))
               } else Future.successful(None)
             case Information =>
-              Future.successful(None)
+              val newInfoList = response.submissionsList.filter {
+                report =>
+                  !report.isNilReport && validateReportExist(report, checkDraftExistRequest)
+              }
+
+              if (newInfoList.nonEmpty) {
+                Future.successful(Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad())))
+              } else Future.successful(None)
           }
       }
       .recover {
