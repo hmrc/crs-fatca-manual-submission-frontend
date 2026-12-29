@@ -17,87 +17,161 @@
 package services
 
 import base.SpecBase
-import models.SubmissionsConstants.{CRS, CRS703, FATCA, MANUAL, PASSED, PENDING, RegimeType, SubmissionStatus}
+import models.SubmissionsConstants.{CRS, CRS701, CRS703, FAILED, FATCA, MANUAL, PASSED, PENDING, RegimeType, SubmissionFileType, SubmissionStatus}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
-import models.{ReadSubmissionResponseDetails, ReportId, SubmittedReport}
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito
-import org.mockito.Mockito.when
+import models.{ReadSubmissionResponseDetails, SubmittedReport, TypeOfReport}
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.Mockito.{reset, verify, when}
 import play.api.mvc.Results.Redirect
 
 import java.time.LocalDateTime
 import scala.concurrent.Future
 
 class CheckDraftExistServiceSpec extends SpecBase {
-  val mockSubmissionHistoryService: SubmissionHistoryService = mock[SubmissionHistoryService]
 
-  val testObj = new CheckDraftExistService(mockSubmissionHistoryService)
+  private val mockSubmissionHistoryService = mock[SubmissionHistoryService]
 
-  def submittedReport(isNilReport: Boolean = true,
-                      fiId: String = "TestfiID",
-                      submissionStatus: SubmissionStatus = PASSED,
-                      regime: RegimeType = CRS,
-                      reportingYear: String = "2026"
-  ): SubmittedReport =
+  private val service = new CheckDraftExistService(mockSubmissionHistoryService)
+
+  override def afterEach(): Unit = {
+    super.afterEach()
+    reset(mockSubmissionHistoryService)
+  }
+
+  private def submittedReportWith(
+                                   isNilReport: Boolean = true,
+                                   fiId: String = "TestfiID",
+                                   submissionStatus: SubmissionStatus = PASSED,
+                                   regime: RegimeType = CRS,
+                                   reportingYear: String = "2025",
+                                   fileType: SubmissionFileType = CRS703
+                                 ): SubmittedReport =
     SubmittedReport(
-      fiId,
-      "Some Fi Name",
-      "some.xml",
-      submissionStatus,
-      LocalDateTime.now(),
-      regime,
-      reportingYear: String,
-      "submissionCaseId",
-      MANUAL,
-      CRS703,
-      "messageRefId",
-      false,
-      None,
-      isNilReport
+      fiId = fiId,
+      fiName = "Some Fi Name",
+      fileName = "some.xml",
+      submissionStatus = submissionStatus,
+      uploadDateTime = LocalDateTime.of(2025, 1, 1, 9, 0),
+      regime = regime,
+      reportingYear = reportingYear,
+      submissionCaseId = "submissionCaseId",
+      submissionType = MANUAL,
+      submissionFileType = fileType,
+      messageRefId = "messageRefId",
+      submissionDeleteStatus = false,
+      originalMessageRefId = None,
+      isNilReport = isNilReport
     )
 
-  def readSubmissionResponseDetails(submittedReports: SubmittedReport*): ReadSubmissionResponseDetails =
-    ReadSubmissionResponseDetails(submittedReports.toList)
+  private def historyOf(reports: SubmittedReport*): ReadSubmissionResponseDetails =
+    ReadSubmissionResponseDetails(reports.toList)
+
+  private def request(
+                       reportType: TypeOfReport,
+                       regime: RegimeType = CRS,
+                       reportingYear: Int = 2025,
+                       fiId: String = "TestfiID"
+                     ): CheckDraftExistRequest =
+    CheckDraftExistRequest(fiId, regime, reportingYear, reportType)
+
+  private def withHistory(history: ReadSubmissionResponseDetails): Unit =
+    when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(history))
 
   "CheckDraftExistService.draftExistRedirect" - {
-    "must return a none value when there is no matching nil report" in {
-      val reportId               = ReportId(regime = FATCA, reportingYear = 2016, fiId = "TestFiid", reportType = Some(Information))
-      val typeOfReport           = Information
-      val readSubmissionResponse = readSubmissionResponseDetails(submittedReport())
 
-      when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+    "must look the submission history up with the FI id" in {
+      withHistory(historyOf())
 
-      val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
+      service.draftExistRedirect(request(NilReport)).futureValue
 
-      result mustBe None
+      verify(mockSubmissionHistoryService).getSubmissionHistory(eqTo("TestfiID"))(any())
     }
 
-    "must redirect to /manual/problem/nil-report-already-sent  when nil report already exist for FiiD, reporting year and regime" in {
+    "for a nil report" - {
 
-      val reportId     = ReportId(regime = CRS, reportingYear = 2025, fiId = "TestfiID", reportType = Some(NilReport))
-      val typeOfReport = NilReport
       Seq(PASSED, PENDING).foreach {
-        submissionStatus =>
-          val readSubmissionResponse = readSubmissionResponseDetails(submittedReport(reportingYear = "2025", submissionStatus = submissionStatus))
+        status =>
+          s"must redirect to the nil report already sent page when a $status nil report exists for the FI, year and regime" in {
+            withHistory(historyOf(submittedReportWith(submissionStatus = status)))
 
-          when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.successful(readSubmissionResponse))
+            service.draftExistRedirect(request(NilReport)).futureValue mustBe
+              Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))
+          }
+      }
 
-          val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
-          result mustEqual Some(Redirect(controllers.manual.routes.NilReportAlreadySentController.onPageLoad()))
+      val notBlocking: Seq[(String, SubmittedReport)] = Seq(
+        "the matching submission is a new information report" -> submittedReportWith(isNilReport = false, fileType = CRS701),
+        "the nil report is for a different reporting year"    -> submittedReportWith(reportingYear = "2024"),
+        "the nil report is for a different regime"            -> submittedReportWith(regime = FATCA),
+        "the nil report belongs to a different FI"            -> submittedReportWith(fiId = "other-fi"),
+        "the nil report failed"                               -> submittedReportWith(submissionStatus = FAILED)
+      )
+
+      notBlocking.foreach {
+        case (reason, report) =>
+          s"must return None when $reason" in {
+            withHistory(historyOf(report))
+
+            service.draftExistRedirect(request(NilReport)).futureValue mustBe None
+          }
+      }
+
+      "must return None when there is no submission history" in {
+        withHistory(historyOf())
+
+        service.draftExistRedirect(request(NilReport)).futureValue mustBe None
       }
     }
 
-    "must return with a redirect to journey recovery when the submission history service fails" in {
-      val reportId               = ReportId(regime = FATCA, reportingYear = 2016, fiId = "TestFiid", reportType = Some(Information))
-      val typeOfReport           = Information
-      val readSubmissionResponse = readSubmissionResponseDetails(submittedReport())
+    "for an information report" - {
 
-      when(mockSubmissionHistoryService.getSubmissionHistory(any())(any())).thenReturn(Future.failed(new RuntimeException()))
+      Seq(PASSED, PENDING).foreach {
+        status =>
+          s"must redirect to the under construction page when a $status information report exists for the FI, year and regime" in {
+            withHistory(historyOf(submittedReportWith(isNilReport = false, fileType = CRS701, submissionStatus = status)))
 
-      val result = testObj.draftExistRedirect(CheckDraftExistRequest(reportId, typeOfReport)).futureValue
+            service.draftExistRedirect(request(Information)).futureValue mustBe
+              Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad()))
+          }
+      }
 
-      result mustEqual Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+      val notBlocking: Seq[(String, SubmittedReport)] = Seq(
+        "the matching submission is a nil report"          -> submittedReportWith(isNilReport = true),
+        "the information report is for a different year"   -> submittedReportWith(isNilReport = false, fileType = CRS701, reportingYear = "2024"),
+        "the information report is for a different regime" -> submittedReportWith(isNilReport = false, fileType = CRS701, regime = FATCA),
+        "the information report belongs to a different FI" -> submittedReportWith(isNilReport = false, fileType = CRS701, fiId = "other-fi"),
+        "the information report failed"                    -> submittedReportWith(isNilReport = false, fileType = CRS701, submissionStatus = FAILED)
+      )
+
+      notBlocking.foreach {
+        case (reason, report) =>
+          s"must return None when $reason" in {
+            withHistory(historyOf(report))
+
+            service.draftExistRedirect(request(Information)).futureValue mustBe None
+          }
+      }
+
+      "must return None when there is no submission history" in {
+        withHistory(historyOf())
+
+        service.draftExistRedirect(request(Information)).futureValue mustBe None
+      }
+    }
+
+    "when the submission history cannot be loaded" - {
+
+      Seq(NilReport, Information).foreach {
+        reportType =>
+          s"must redirect to journey recovery for a $reportType report" in {
+            when(mockSubmissionHistoryService.getSubmissionHistory(any())(any()))
+              .thenReturn(Future.failed(new RuntimeException("submission history unavailable")))
+
+            service.draftExistRedirect(request(reportType)).futureValue mustBe
+              Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
+          }
+      }
     }
   }
 }

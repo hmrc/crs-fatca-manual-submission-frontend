@@ -64,7 +64,7 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
           Some(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad()))
       }
 
-  def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
+  private def validateReportExist(report: SubmittedReport, checkDraftExistRequest: CheckDraftExistRequest): Boolean =
     report.fiId == checkDraftExistRequest.fiId &&
       report.reportingYear.toInt == checkDraftExistRequest.reportingYear && report.regime == checkDraftExistRequest.regime &&
       report.submissionStatus != FAILED
