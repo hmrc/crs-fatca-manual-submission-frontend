@@ -23,7 +23,7 @@ import controllers.manual.routes.SendAReportController
 import controllers.routes.JourneyRecoveryController
 import models.CrsOrFatca.Crs
 import models.SubmissionsConstants.{PASSED, PENDING, SubmissionStatus}
-import models.{FiIdentifiers, ReadSubmissionResponseDetails, SubmittedReport}
+import models.{FiIdentifiers, NormalMode, ReadSubmissionResponseDetails, SubmittedReport}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{never, reset, verify, when}
 import pages.FiDetailsPage
@@ -137,6 +137,44 @@ class ReportDetailsCheckAnswersControllerSpec extends SpecBase {
               status(result) mustEqual SEE_OTHER
               redirectLocation(result).value mustEqual controllers.manual.routes.NilReportAlreadySentController
                 .onPageLoad()
+                .url
+
+              verify(mockDatabaseConnector, never()).set(any())(any())
+            }
+        }
+      }
+
+      "must redirect to /manual/problem/draft-already-saved  when draft report already exist for FiiD, reporting year and regime" in {
+        val useranswers = emptyUserAnswers
+          .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
+          .withPage(ReportingYearPage, 2025)
+          .withPage(CrsOrFatcaPage, Crs)
+          .withPage(pages.manual.reportdetails.TypeOfReportPage, models.TypeOfReport.NilReport)
+
+        val mockDatabaseConnector = mock[DatabaseConnector]
+
+        Seq(PASSED, PENDING).foreach {
+          submissionStatus =>
+            when(mockDatabaseConnector.get()(any())).thenReturn(Future(None))
+            when(mockDatabaseConnector.set(any())(any())).thenReturn(Future.successful(()))
+            when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+            when(mockCheckDraftExistService.draftExistRedirect(any())(any(), any()))
+              .thenReturn(Future.successful(Some(Redirect(controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode)))))
+
+            val application = applicationBuilder(maybeUserAnswers = Some(useranswers))
+              .overrides(
+                bind[DatabaseConnector].toInstance(mockDatabaseConnector),
+                bind[CheckDraftExistService].toInstance(mockCheckDraftExistService)
+              )
+              .build()
+
+            running(application) {
+              val request = FakeRequest(POST, ReportDetailsCheckAnswersController.onSaveAndContinue().url)
+              val result  = route(application, request).value
+
+              status(result) mustEqual SEE_OTHER
+              redirectLocation(result).value mustEqual controllers.manual.routes.DraftAlreadySavedController
+                .onPageLoad(NormalMode)
                 .url
 
               verify(mockDatabaseConnector, never()).set(any())(any())

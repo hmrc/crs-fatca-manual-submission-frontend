@@ -577,3 +577,8 @@ GET        /manual/report-sent                                     controllers.R
 
 
 GET        //manual/problem/nil-report-already-sent                       controllers.manual.NilReportAlreadySentController.onPageLoad()
+
+GET        /manual/problem/draft-already-saved                         controllers.manual.DraftAlreadySavedController.onPageLoad(mode: Mode = NormalMode)
+POST       /manual/problem/draft-already-saved                         controllers.manual.DraftAlreadySavedController.onSubmit(mode: Mode = NormalMode)
+GET        /manual/problem/change-draft-already-saved                 controllers.manual.DraftAlreadySavedController.onPageLoad(mode: Mode = CheckMode)
+POST       /manual/problem/change-draft-already-saved                 controllers.manual.DraftAlreadySavedController.onSubmit(mode: Mode = CheckMode)

@@ -20,7 +20,7 @@ import base.SpecBase
 import models.SubmissionsConstants.{CRS, CRS701, CRS703, FAILED, FATCA, MANUAL, PASSED, PENDING, RegimeType, SubmissionFileType, SubmissionStatus}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
-import models.{ReadSubmissionResponseDetails, SubmittedReport, TypeOfReport}
+import models.{NormalMode, ReadSubmissionResponseDetails, SubmittedReport, TypeOfReport}
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{reset, verify, when}
 import play.api.mvc.Results.Redirect
@@ -132,7 +132,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
             withHistory(historyOf(submittedReportWith(isNilReport = false, fileType = CRS701, submissionStatus = status)))
 
             service.draftExistRedirect(request(Information)).futureValue mustBe
-              Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad()))
+              Some(Redirect(controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode)))
           }
       }
 

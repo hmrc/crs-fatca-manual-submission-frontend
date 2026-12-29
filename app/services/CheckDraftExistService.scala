@@ -17,7 +17,7 @@
 package services
 
 import models.SubmissionsConstants.FAILED
-import models.{SubmittedReport, TypeOfReport}
+import models.{NormalMode, SubmittedReport, TypeOfReport}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
 import play.api.Logging
@@ -54,7 +54,7 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
               }
 
               if (newInfoList.nonEmpty) {
-                Future.successful(Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad())))
+                Future.successful(Some(Redirect(controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode))))
               } else Future.successful(None)
           }
       }
