@@ -16,28 +16,31 @@
 
 package controllers.manual
 
-import controllers.actions._
-import forms.manual.DraftAlreadySavedFormProvider
-import javax.inject.Inject
-import models.{Mode, ReportId}
-import navigation.ManualSubmissionNavigator
-import pages.manual.DraftAlreadySavedPage
-import play.api.i18n.{I18nSupport, MessagesApi}
-import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import connectors.DatabaseConnector
+import controllers.actions.*
+import forms.manual.DraftAlreadySavedFormProvider
+import models.{Mode, ReportId, TypeOfReport}
+import navigation.ManualSubmissionNavigator
+import pages.{FiDetailsPage, ReportIdPage}
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
+import play.api.i18n.{I18nSupport, MessagesApi}
+import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
+import repositories.SessionRepository
+import services.CheckDraftExistService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.manual.DraftAlreadySavedView
 
+import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
 class DraftAlreadySavedController @Inject() (
   override val messagesApi: MessagesApi,
-  repository: DatabaseConnector,
   navigator: ManualSubmissionNavigator,
   identify: IdentifierAction,
-  getData: DataRetrievalAction,
+  getData: FrontendDataRetrievalAction,
   requireData: DataRequiredAction,
-  reportIdAction: ReportIdRequiredAction,
+  checkDraftExistService: CheckDraftExistService,
+  sessionRepository: SessionRepository,
   formProvider: DraftAlreadySavedFormProvider,
   val controllerComponents: MessagesControllerComponents,
   view: DraftAlreadySavedView
@@ -47,33 +50,49 @@ class DraftAlreadySavedController @Inject() (
 
   val form = formProvider()
 
-  def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData andThen reportIdAction) {
+  def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) {
     implicit request =>
-
-      implicit val reportId: ReportId = request.reportId
-
-      val preparedForm = request.userAnswers.get(DraftAlreadySavedPage()) match {
-        case None        => form
-        case Some(value) => form.fill(value)
-      }
-
-      Ok(view(preparedForm, mode))
+      (for {
+        fiDetail   <- request.userAnswers.get(FiDetailsPage)
+        year       <- request.userAnswers.get(ReportingYearPage)
+        crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
+      } yield Ok(view(form, mode, fiDetail.fiName, year, crsOrFatca.toRegime)))
+        .getOrElse(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
   }
 
-  def onSubmit(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData andThen reportIdAction).async {
+  def onSubmit(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData).async {
     implicit request =>
-
-      implicit val reportId: ReportId = request.reportId
-
       form
         .bindFromRequest()
         .fold(
-          formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode))),
+          formWithErrors =>
+            (for {
+              fiDetail   <- request.userAnswers.get(FiDetailsPage)
+              year       <- request.userAnswers.get(ReportingYearPage)
+              crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
+            } yield Future.successful(BadRequest(view(formWithErrors, mode, fiDetail.fiName, year, crsOrFatca.toRegime))))
+              .getOrElse(
+                Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
+              ),
           value =>
-            for {
-              updatedAnswers <- Future.fromTry(request.userAnswers.setWithReportId(DraftAlreadySavedPage(), value))
-              _              <- repository.set(updatedAnswers)
-            } yield Redirect(navigator.nextPage(DraftAlreadySavedPage(), mode, updatedAnswers))
+            val reportId: Option[ReportId] = for {
+              fiDetail   <- request.userAnswers.get(FiDetailsPage)
+              year       <- request.userAnswers.get(ReportingYearPage)
+              crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
+            } yield ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, Some(TypeOfReport.Information))
+
+            reportId match {
+              case None =>
+                Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
+              case Some(reportId) =>
+                for {
+                  _ <- if value then checkDraftExistService.removeDraft(reportId) else Future.successful(())
+                } yield redirect(value)
+            }
         )
   }
+
+  def redirect(deleteDraft: Boolean): Result =
+    if deleteDraft then Redirect(controllers.manual.routes.SendAReportController.onPageLoad())
+    else Redirect(controllers.manual.routes.SendAReportController.onPageLoad())
 }
