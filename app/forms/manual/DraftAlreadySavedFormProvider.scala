@@ -17,14 +17,14 @@
 package forms.manual
 
 import javax.inject.Inject
-
 import forms.mappings.Mappings
+import models.SubmissionsConstants.RegimeType
 import play.api.data.Form
 
 class DraftAlreadySavedFormProvider @Inject() extends Mappings {
 
-  def apply(): Form[Boolean] =
+  def apply(regimeType: RegimeType, reportingPeriod: Int): Form[Boolean] =
     Form(
-      "value" -> boolean("draftAlreadySaved.error.required")
+      "value" -> boolean("draftAlreadySaved.error.required", args = Seq(regimeType.toString, reportingPeriod.toString))
     )
 }

@@ -49,20 +49,23 @@ class DraftAlreadySavedController @Inject() (
     with I18nSupport
     with Logging {
 
-  val form = formProvider()
+  
 
   def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) {
     implicit request =>
+      val form = formProvider()
       (for {
         fiDetail   <- request.userAnswers.get(FiDetailsPage)
         year       <- request.userAnswers.get(ReportingYearPage)
         crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-      } yield Ok(view(form, mode, fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId)))
+      } yield Ok(view(formProvider(crsOrFatca.toRegime, year), mode, fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId)))
         .getOrElse(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
   }
 
   def onSubmit(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData).async {
     implicit request =>
+      val form = formProvider()
+      
       form
         .bindFromRequest()
         .fold(

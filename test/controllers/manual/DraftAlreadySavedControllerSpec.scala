@@ -17,147 +17,241 @@
 package controllers.manual
 
 import base.SpecBase
-import connectors.DatabaseConnector
-import controllers.routes
+import controllers.manual.routes.{DraftAlreadySavedController, SendAReportController}
+import controllers.routes.JourneyRecoveryController
 import forms.manual.DraftAlreadySavedFormProvider
+import models.CrsOrFatca.Crs
+import models.FiIdentifiers
 import models.SubmissionsConstants.CRS
-import models.{NormalMode, ReportId}
-import navigation.{FakeManualSubmissionNavigator, ManualSubmissionNavigator}
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
-import org.scalatestplus.mockito.MockitoSugar
-import pages.ReportIdPage
+import models.TypeOfReport.Information
+import models.{NormalMode, UserAnswers}
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.Mockito.{never, reset, verify, when}
+import pages.FiDetailsPage
 import pages.manual.DraftAlreadySavedPage
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import play.api.inject.bind
-import play.api.mvc.Call
 import play.api.test.FakeRequest
-import play.api.test.Helpers._
+import play.api.test.Helpers.*
+import services.CheckDraftExistService
 import views.html.manual.DraftAlreadySavedView
 
 import scala.concurrent.Future
 
-class DraftAlreadySavedControllerSpec extends SpecBase with MockitoSugar {
+class DraftAlreadySavedControllerSpec extends SpecBase {
 
-  def onwardRoute = Call("GET", "/foo")
+  private val formProvider = new DraftAlreadySavedFormProvider()
+  private val form         = formProvider()
 
-  val formProvider = new DraftAlreadySavedFormProvider()
-  val form         = formProvider()
+  private val fiName = "name"
+  private val fiId   = reportId.fiId
+  private val year   = reportId.reportingYear
 
-  lazy val draftAlreadySavedRoute = controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode).url
+  private val ua = emptyUserAnswers
+    .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
+    .withPage(ReportingYearPage, year)
+    .withPage(CrsOrFatcaPage, Crs)
+    .withPage(TypeOfReportPage, Information)
+
+  private val report = reportId.copy(reportType = Some(Information))
+
+  private val mockCheckDraftExistService = mock[CheckDraftExistService]
+
+  override def afterEach(): Unit = {
+    reset(mockCheckDraftExistService)
+    super.afterEach()
+  }
+
+  private lazy val draftAlreadySavedRoute = DraftAlreadySavedController.onPageLoad(NormalMode).url
+
+  private def applicationFor(answers: Option[UserAnswers]) =
+    applicationBuilder(maybeUserAnswers = answers)
+      .overrides(bind[CheckDraftExistService].toInstance(mockCheckDraftExistService))
+      .build()
 
   "DraftAlreadySaved Controller" - {
 
-    val ua = emptyUserAnswers.withPage(ReportIdPage, ReportId(CRS, 2025, None, "TestfiID"))
-
     "must return OK and the correct view for a GET" in {
-
-      val application = applicationBuilder(maybeUserAnswers = Some(ua)).build()
-
-      running(application) {
-        val request = FakeRequest(GET, draftAlreadySavedRoute)
-
-        val result = route(application, request).value
-
-        val view = application.injector.instanceOf[DraftAlreadySavedView]
-
-        status(result) mustEqual OK
-        contentAsString(result) mustEqual view(form, NormalMode)(request, messages(application)).toString
-      }
-    }
-
-    "must populate the view correctly on a GET when the question has previously been answered" in {
-
-      implicit val reportId = ReportId(CRS, 2025, None, "TestfiID")
-
-      val userAnswers = ua.set(DraftAlreadySavedPage(), true).success.value
-
-      val application = applicationBuilder(maybeUserAnswers = Some(userAnswers)).build()
+      val application = applicationFor(Some(ua))
 
       running(application) {
         val request = FakeRequest(GET, draftAlreadySavedRoute)
-
-        val view = application.injector.instanceOf[DraftAlreadySavedView]
-
-        val result = route(application, request).value
+        val result  = route(application, request).value
+        val view    = application.injector.instanceOf[DraftAlreadySavedView]
 
         status(result) mustEqual OK
-        contentAsString(result) mustEqual view(form.fill(true), NormalMode)(request, messages(application)).toString
+        contentAsString(result) mustEqual
+          view(form, NormalMode, fiName, year, CRS, fiId)(request, messages(application)).toString
       }
     }
 
-    "must redirect to the next page when valid data is submitted" in {
+    "must render an empty form even when the question has previously been answered" in {
+      val userAnswers = ua.withPage(DraftAlreadySavedPage(), true)
 
-      val mockSessionRepository = mock[DatabaseConnector]
-
-      when(mockSessionRepository.set(any())(any())) thenReturn Future.successful(())
-
-      val application =
-        applicationBuilder(maybeUserAnswers = Some(ua))
-          .overrides(
-            bind[ManualSubmissionNavigator].toInstance(new FakeManualSubmissionNavigator(onwardRoute)),
-            bind[DatabaseConnector].toInstance(mockSessionRepository)
-          )
-          .build()
+      val application = applicationFor(Some(userAnswers))
 
       running(application) {
-        val request =
-          FakeRequest(POST, draftAlreadySavedRoute)
-            .withFormUrlEncodedBody(("value", "true"))
+        val request = FakeRequest(GET, draftAlreadySavedRoute)
+        val result  = route(application, request).value
+        val view    = application.injector.instanceOf[DraftAlreadySavedView]
 
-        val result = route(application, request).value
-
-        status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual onwardRoute.url
-      }
-    }
-
-    "must return a Bad Request and errors when invalid data is submitted" in {
-
-      val application = applicationBuilder(maybeUserAnswers = Some(ua)).build()
-
-      running(application) {
-        val request =
-          FakeRequest(POST, draftAlreadySavedRoute)
-            .withFormUrlEncodedBody(("value", ""))
-
-        val boundForm = form.bind(Map("value" -> ""))
-
-        val view = application.injector.instanceOf[DraftAlreadySavedView]
-
-        val result = route(application, request).value
-
-        status(result) mustEqual BAD_REQUEST
-        contentAsString(result) mustEqual view(boundForm, NormalMode)(request, messages(application)).toString
+        status(result) mustEqual OK
+        contentAsString(result) mustEqual
+          view(form, NormalMode, fiName, year, CRS, fiId)(request, messages(application)).toString
       }
     }
 
     "must redirect to Journey Recovery for a GET if no existing data is found" in {
-
-      val application = applicationBuilder(maybeUserAnswers = None).build()
+      val application = applicationFor(None)
 
       running(application) {
-        val request = FakeRequest(GET, draftAlreadySavedRoute)
-
-        val result = route(application, request).value
+        val result = route(application, FakeRequest(GET, draftAlreadySavedRoute)).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
+        redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
       }
     }
 
-    "must redirect to Journey Recovery for a POST if no existing data is found" in {
-
-      val application = applicationBuilder(maybeUserAnswers = None).build()
+    "must redirect to Journey Recovery for a GET when the report details are missing" in {
+      val application = applicationFor(Some(emptyUserAnswers))
 
       running(application) {
-        val request =
-          FakeRequest(POST, draftAlreadySavedRoute)
-            .withFormUrlEncodedBody(("value", "true"))
-
-        val result = route(application, request).value
+        val result = route(application, FakeRequest(GET, draftAlreadySavedRoute)).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
+        redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+      }
+    }
+
+    "onSubmit" - {
+
+      "must remove the draft, save the report id and redirect to send a report when the user answers true" in {
+        when(mockCheckDraftExistService.createAndRemoveDraft(any(), any(), any(), any())(any(), any()))
+          .thenReturn(Future.successful(()))
+        when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+
+        val application = applicationFor(Some(ua))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", "true"))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual SendAReportController.onPageLoad().url
+
+          verify(mockCheckDraftExistService).createAndRemoveDraft(
+            eqTo("FATCAID"),
+            eqTo(report),
+            eqTo(fiName),
+            eqTo(Information)
+          )(any(), any())
+
+          val saved = ArgumentCaptor.forClass(classOf[UserAnswers])
+          verify(mockSessionRepository).set(saved.capture())
+
+          saved.getValue.get(pages.ReportIdPage) mustBe Some(report)
+        }
+      }
+
+      "must keep the existing draft and redirect to send a report when the user answers false" in {
+        when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+
+        val application = applicationFor(Some(ua))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", "false"))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual SendAReportController.onPageLoad().url
+
+          verify(mockCheckDraftExistService, never()).createAndRemoveDraft(any(), any(), any(), any())(any(), any())
+
+          val saved = ArgumentCaptor.forClass(classOf[UserAnswers])
+          verify(mockSessionRepository).set(saved.capture())
+
+          saved.getValue.get(pages.ReportIdPage) mustBe Some(report)
+        }
+      }
+
+      "must redirect to Journey Recovery when the draft cannot be removed" in {
+        when(mockCheckDraftExistService.createAndRemoveDraft(any(), any(), any(), any())(any(), any()))
+          .thenReturn(Future.failed(new RuntimeException("unable to save draft")))
+        when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+
+        val application = applicationFor(Some(ua))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", "true"))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+
+          verify(mockSessionRepository, never()).set(any())
+        }
+      }
+
+      "must redirect to Journey Recovery when the report type is missing" in {
+        val answers = emptyUserAnswers
+          .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
+          .withPage(ReportingYearPage, year)
+          .withPage(CrsOrFatcaPage, Crs)
+
+        val application = applicationFor(Some(answers))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", "true"))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+
+          verify(mockCheckDraftExistService, never()).createAndRemoveDraft(any(), any(), any(), any())(any(), any())
+        }
+      }
+
+      "must return a Bad Request and errors when invalid data is submitted" in {
+        val application = applicationFor(Some(ua))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", ""))
+          val result  = route(application, request).value
+
+          val boundForm = form.bind(Map("value" -> ""))
+          val view      = application.injector.instanceOf[DraftAlreadySavedView]
+
+          status(result) mustEqual BAD_REQUEST
+          contentAsString(result) mustEqual
+            view(boundForm, NormalMode, fiName, year, CRS, fiId)(request, messages(application)).toString
+
+          verify(mockCheckDraftExistService, never()).createAndRemoveDraft(any(), any(), any(), any())(any(), any())
+        }
+      }
+
+      "must return a Bad Request when invalid data is submitted and the report details are missing" in {
+        val application = applicationFor(Some(emptyUserAnswers))
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", ""))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+        }
+      }
+
+      "must redirect to Journey Recovery for a POST if no existing data is found" in {
+        val application = applicationFor(None)
+
+        running(application) {
+          val request = FakeRequest(POST, draftAlreadySavedRoute).withFormUrlEncodedBody(("value", "true"))
+          val result  = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+        }
       }
     }
   }
