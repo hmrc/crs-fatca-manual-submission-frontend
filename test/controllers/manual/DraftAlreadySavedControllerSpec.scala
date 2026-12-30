@@ -21,15 +21,13 @@ import controllers.manual.routes.{DraftAlreadySavedController, SendAReportContro
 import controllers.routes.JourneyRecoveryController
 import forms.manual.DraftAlreadySavedFormProvider
 import models.CrsOrFatca.Crs
-import models.FiIdentifiers
 import models.SubmissionsConstants.CRS
 import models.TypeOfReport.Information
-import models.{NormalMode, UserAnswers}
+import models.{FiIdentifiers, NormalMode, UserAnswers}
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{never, reset, verify, when}
 import pages.FiDetailsPage
-import pages.manual.DraftAlreadySavedPage
 import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -42,11 +40,11 @@ import scala.concurrent.Future
 class DraftAlreadySavedControllerSpec extends SpecBase {
 
   private val formProvider = new DraftAlreadySavedFormProvider()
-  private val form         = formProvider()
 
   private val fiName = "name"
   private val fiId   = reportId.fiId
   private val year   = reportId.reportingYear
+  private val form   = formProvider(reportId.regime, year)
 
   private val ua = emptyUserAnswers
     .withPage(FiDetailsPage, FiIdentifiers(fiId, fiName))
@@ -74,22 +72,6 @@ class DraftAlreadySavedControllerSpec extends SpecBase {
 
     "must return OK and the correct view for a GET" in {
       val application = applicationFor(Some(ua))
-
-      running(application) {
-        val request = FakeRequest(GET, draftAlreadySavedRoute)
-        val result  = route(application, request).value
-        val view    = application.injector.instanceOf[DraftAlreadySavedView]
-
-        status(result) mustEqual OK
-        contentAsString(result) mustEqual
-          view(form, NormalMode, fiName, year, CRS, fiId)(request, messages(application)).toString
-      }
-    }
-
-    "must render an empty form even when the question has previously been answered" in {
-      val userAnswers = ua.withPage(DraftAlreadySavedPage(), true)
-
-      val application = applicationFor(Some(userAnswers))
 
       running(application) {
         val request = FakeRequest(GET, draftAlreadySavedRoute)

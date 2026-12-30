@@ -58,18 +58,17 @@ class CheckDraftExistServiceSpec extends SpecBase {
   private val year   = 2025
   private val fiName = "Some Fi Name"
 
-  override def afterEach(): Unit = {
+  override def afterEach(): Unit =
     reset(mockSubmissionHistoryService, mockDatabaseConnector)
-  }
 
   private def submittedReportWith(
-                                   isNilReport: Boolean = true,
-                                   forFiId: String = fiId,
-                                   submissionStatus: SubmissionStatus = PASSED,
-                                   regime: RegimeType = CRS,
-                                   reportingYear: String = year.toString,
-                                   fileType: SubmissionFileType = CRS703
-                                 ): SubmittedReport =
+    isNilReport: Boolean = true,
+    forFiId: String = fiId,
+    submissionStatus: SubmissionStatus = PASSED,
+    regime: RegimeType = CRS,
+    reportingYear: String = year.toString,
+    fileType: SubmissionFileType = CRS703
+  ): SubmittedReport =
     SubmittedReport(
       fiId = forFiId,
       fiName = fiName,
@@ -91,11 +90,11 @@ class CheckDraftExistServiceSpec extends SpecBase {
     ReadSubmissionResponseDetails(reports.toList)
 
   private def request(
-                       reportType: TypeOfReport,
-                       regime: RegimeType = CRS,
-                       reportingYear: Int = year,
-                       forFiId: String = fiId
-                     ): CheckDraftExistRequest =
+    reportType: TypeOfReport,
+    regime: RegimeType = CRS,
+    reportingYear: Int = year,
+    forFiId: String = fiId
+  ): CheckDraftExistRequest =
     CheckDraftExistRequest(forFiId, regime, reportingYear, reportType)
 
   private def withHistory(history: ReadSubmissionResponseDetails): Unit =
@@ -133,7 +132,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
           }
       }
 
-      val notMatching: Seq[(String, SubmittedReport)] = Seq(
+      val notRedirectingScenarios: Seq[(String, SubmittedReport)] = Seq(
         "the matching submission is a new information report" -> submittedReportWith(isNilReport = false, fileType = CRS701),
         "the nil report is for a different reporting year"    -> submittedReportWith(reportingYear = (year - 1).toString),
         "the nil report is for a different regime"            -> submittedReportWith(regime = FATCA),
@@ -141,7 +140,7 @@ class CheckDraftExistServiceSpec extends SpecBase {
         "the nil report failed"                               -> submittedReportWith(submissionStatus = FAILED)
       )
 
-      notMatching.foreach {
+      notRedirectingScenarios.foreach {
         case (reason, report) =>
           s"must return None when $reason" in {
             withHistory(historyOf(report))
@@ -208,19 +207,19 @@ class CheckDraftExistServiceSpec extends SpecBase {
         service.draftExistRedirect(request(Information)).futureValue mustBe None
       }
 
-      val notMatching: Seq[(String, SubmittedReport)] = Seq(
+      val notRedirectingScenarios: Seq[(String, SubmittedReport)] = Seq(
         "the matching submission is a nil report"        -> submittedReportWith(isNilReport = true),
         "the matching submission is not new information" -> submittedReportWith(isNilReport = false, fileType = CRS702),
         "the new information report is for a different reporting year" -> submittedReportWith(isNilReport = false,
-          fileType = CRS701,
-          reportingYear = (year - 1).toString
+                                                                                              fileType = CRS701,
+                                                                                              reportingYear = (year - 1).toString
         ),
         "the new information report is for a different regime" -> submittedReportWith(isNilReport = false, fileType = CRS701, regime = FATCA),
         "the new information report belongs to a different FI" -> submittedReportWith(isNilReport = false, fileType = CRS701, forFiId = "other-fi"),
         "the new information report failed"                    -> submittedReportWith(isNilReport = false, fileType = CRS701, submissionStatus = FAILED)
       )
 
-      notMatching.foreach {
+      notRedirectingScenarios.foreach {
         case (reason, report) =>
           s"must return None when $reason and there is no saved draft" in {
             withHistory(historyOf(report))

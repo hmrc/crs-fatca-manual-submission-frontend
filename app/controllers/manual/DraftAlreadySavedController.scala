@@ -19,7 +19,6 @@ package controllers.manual
 import controllers.actions.*
 import forms.manual.DraftAlreadySavedFormProvider
 import models.{Mode, ReportId, TypeOfReport}
-import navigation.ManualSubmissionNavigator
 import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import pages.{FiDetailsPage, ReportIdPage}
 import play.api.Logging
@@ -35,7 +34,6 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class DraftAlreadySavedController @Inject() (
   override val messagesApi: MessagesApi,
-  navigator: ManualSubmissionNavigator,
   identify: IdentifierAction,
   getData: FrontendDataRetrievalAction,
   requireData: DataRequiredAction,
@@ -49,11 +47,8 @@ class DraftAlreadySavedController @Inject() (
     with I18nSupport
     with Logging {
 
-  
-
   def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) {
     implicit request =>
-      val form = formProvider()
       (for {
         fiDetail   <- request.userAnswers.get(FiDetailsPage)
         year       <- request.userAnswers.get(ReportingYearPage)
@@ -64,32 +59,25 @@ class DraftAlreadySavedController @Inject() (
 
   def onSubmit(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData).async {
     implicit request =>
-      val form = formProvider()
-      
-      form
-        .bindFromRequest()
-        .fold(
-          formWithErrors =>
-            (for {
-              fiDetail   <- request.userAnswers.get(FiDetailsPage)
-              year       <- request.userAnswers.get(ReportingYearPage)
-              crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-            } yield Future.successful(BadRequest(view(formWithErrors, mode, fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId))))
-              .getOrElse(
-                Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
-              ),
-          value =>
-            val reportData = for {
-              fiDetail   <- request.userAnswers.get(FiDetailsPage)
-              year       <- request.userAnswers.get(ReportingYearPage)
-              crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-              reportType <- request.userAnswers.get(TypeOfReportPage)
-            } yield (ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, Some(reportType)), fiDetail.fiName, reportType)
 
-            reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))) {
-              (reportId, fiName, reportType) =>
+      val reportData = for {
+        fiDetail   <- request.userAnswers.get(FiDetailsPage)
+        year       <- request.userAnswers.get(ReportingYearPage)
+        crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
+        reportType <- request.userAnswers.get(TypeOfReportPage)
+      } yield (ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, Some(reportType)), fiDetail.fiName, reportType)
+
+      reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))) {
+        (reportId, fiName, reportType) =>
+          val form = formProvider(reportId.regime, reportId.reportingYear)
+
+          form
+            .bindFromRequest()
+            .fold(
+              formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, fiName, reportId.reportingYear, reportId.regime, reportId.fiId))),
+              value =>
                 (for {
-                  _               <- if value then checkDraftExistService.createAndRemoveDraft(request.fatcaId, reportId, fiName, reportType) else Future.successful(())
+                  _ <- if value then checkDraftExistService.createAndRemoveDraft(request.fatcaId, reportId, fiName, reportType) else Future.successful(())
                   updatedFeAnswer <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
                   _               <- sessionRepository.set(updatedFeAnswer)
                 } yield Redirect(controllers.manual.routes.SendAReportController.onPageLoad()))
@@ -98,7 +86,8 @@ class DraftAlreadySavedController @Inject() (
                       logger.error("Failed to process onSubmit request", err)
                       Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
                   }
-            }
-        )
+            )
+      }
+
   }
 }

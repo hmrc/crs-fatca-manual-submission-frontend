@@ -18,12 +18,11 @@ package services
 
 import connectors.DatabaseConnector
 import models.SubmissionsConstants.{CRS701, FAILED, FATCA1}
-import models.{NormalMode, ReportId, SubmittedReport, TypeOfReport, UserAnswers}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
-import pages.ReportIdPage
+import models.{NormalMode, ReportId, SubmittedReport, TypeOfReport, UserAnswers}
+import pages.manual.FINamePage
 import pages.manual.reportdetails.DraftReportTypePage
-import pages.manual.{ConversationIdPage, FINamePage}
 import play.api.Logging
 import play.api.mvc.Result
 import play.api.mvc.Results.Redirect
@@ -40,7 +39,7 @@ class CheckDraftExistService @Inject() (submissionHistoryService: SubmissionHist
   ): Future[Unit] =
     for {
       dbAnswers           <- databaseConnector.get().map(_.getOrElse(UserAnswers(fatcaId)))
-      removedUA          <- Future.fromTry(dbAnswers.removeReport(reportId))
+      removedUA           <- Future.fromTry(dbAnswers.removeReport(reportId))
       dbAnswersWithFiName <- Future.fromTry(removedUA.set(FINamePage()(reportId), fiName))
       dbAnswersWithType   <- Future.fromTry(dbAnswersWithFiName.set(DraftReportTypePage(reportId), reportType))
       _                   <- databaseConnector.set(dbAnswersWithType)

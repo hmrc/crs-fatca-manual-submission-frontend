@@ -17,14 +17,18 @@
 package forms.manual
 
 import forms.behaviours.BooleanFieldBehaviours
+import models.SubmissionsConstants
+import models.SubmissionsConstants.*
 import play.api.data.FormError
 
 class DraftAlreadySavedFormProviderSpec extends BooleanFieldBehaviours {
 
-  val requiredKey = "draftAlreadySaved.error.required"
-  val invalidKey  = "error.boolean"
+  val requiredKey        = "draftAlreadySaved.error.required"
+  val invalidKey         = "error.boolean"
+  val year               = 2026
+  val regime: RegimeType = CRS
 
-  val form = new DraftAlreadySavedFormProvider()()
+  val form = new DraftAlreadySavedFormProvider()(regime, year)
 
   ".value" - {
 
@@ -33,13 +37,13 @@ class DraftAlreadySavedFormProviderSpec extends BooleanFieldBehaviours {
     behave like booleanField(
       form,
       fieldName,
-      invalidError = FormError(fieldName, invalidKey)
+      invalidError = FormError(fieldName, invalidKey, Seq(regime.toString, year.toString))
     )
 
     behave like mandatoryField(
       form,
       fieldName,
-      requiredError = FormError(fieldName, requiredKey)
+      requiredError = FormError(fieldName, requiredKey, Seq(regime.toString, year.toString))
     )
   }
 }

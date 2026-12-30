@@ -1451,5 +1451,5 @@ draftAlreadySaved.heading = You have already started a draft report
 draftAlreadySaved.radio.heading = Do you want to replace the existing draft {0} report for {1} for {2}?
 draftAlreadySaved.paragraph = You have already started a draft {0} report for the same financial institution and reporting year. If you choose to replace the existing draft, then we’ll permanently delete the information.
 draftAlreadySaved.checkYourAnswersLabel = draftAlreadySaved
-draftAlreadySaved.error.required = Select yes if draftAlreadySaved
+draftAlreadySaved.error.required =	Select yes if you want to replace the existing draft {0} report for the financial institution for {1}
 draftAlreadySaved.change.hidden = DraftAlreadySaved
