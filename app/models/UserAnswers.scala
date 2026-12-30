@@ -64,6 +64,11 @@ final case class UserAnswers(
     }
   }
 
+  def draftExists[A](reportId: ReportId): Boolean = {
+    val jsPath = JsPath \ reportId.mongoKey
+    jsPath.asSingleJson(data).isDefined
+  }
+
   def removeReport[A](reportId: ReportId): Try[UserAnswers] =
     val jsPath = JsPath \ reportId.mongoKey
     val updatedData = data.removeObject(jsPath) match {

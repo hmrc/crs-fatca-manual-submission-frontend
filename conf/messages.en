@@ -1445,8 +1445,11 @@ nilReportAlreadySent.heading = You have already sent a {0} nil report for {1} fo
 nilReportAlreadySent.paragraph = You cannot send more than one CRS nil report for the same financial institution and reporting year.
 nilReportAlreadySent.link1.txt = Check your report details for {0}
 nilReportAlreadySent.link2.txt = Back to manage reports for {0}
-draftAlreadySaved.title = draftAlreadySaved
-draftAlreadySaved.heading = draftAlreadySaved
+
+draftAlreadySaved.title = You have already started a draft report
+draftAlreadySaved.heading = You have already started a draft report
+draftAlreadySaved.radio.heading = Do you want to replace the existing draft {0} report for {1} for {2}?
+draftAlreadySaved.paragraph = You have already started a draft {0} report for the same financial institution and reporting year. If you choose to replace the existing draft, then we’ll permanently delete the information.
 draftAlreadySaved.checkYourAnswersLabel = draftAlreadySaved
 draftAlreadySaved.error.required = Select yes if draftAlreadySaved
 draftAlreadySaved.change.hidden = DraftAlreadySaved

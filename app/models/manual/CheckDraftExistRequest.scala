@@ -19,4 +19,7 @@ package models.manual
 import models.SubmissionsConstants.RegimeType
 import models.{ReportId, TypeOfReport}
 
-case class CheckDraftExistRequest(fiId: String, regime: RegimeType, reportingYear: Int, reportType: TypeOfReport)
+case class CheckDraftExistRequest(fiId: String, regime: RegimeType, reportingYear: Int, reportType: TypeOfReport) {
+
+  def toReportId: ReportId = ReportId(regime, reportingYear, None, fiId, Some(reportType))
+}

@@ -17,13 +17,30 @@
 package services
 
 import base.SpecBase
-import models.SubmissionsConstants.{CRS, CRS701, CRS703, FAILED, FATCA, MANUAL, PASSED, PENDING, RegimeType, SubmissionFileType, SubmissionStatus}
+import connectors.DatabaseConnector
+import models.SubmissionsConstants.{
+  CRS,
+  CRS701,
+  CRS703,
+  FAILED,
+  FATCA,
+  FATCA1,
+  FATCA2,
+  MANUAL,
+  PASSED,
+  PENDING,
+  RegimeType,
+  SubmissionFileType,
+  SubmissionStatus
+}
 import models.TypeOfReport.{Information, NilReport}
 import models.manual.CheckDraftExistRequest
 import models.{NormalMode, ReadSubmissionResponseDetails, SubmittedReport, TypeOfReport}
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{reset, verify, when}
+import pages.manual.FINamePage
 import play.api.mvc.Results.Redirect
+import uk.gov.hmrc.http.HeaderCarrier
 
 import java.time.LocalDateTime
 import scala.concurrent.Future
@@ -31,12 +48,12 @@ import scala.concurrent.Future
 class CheckDraftExistServiceSpec extends SpecBase {
 
   private val mockSubmissionHistoryService = mock[SubmissionHistoryService]
+  private val mockDatabaseConnector        = mock[DatabaseConnector]
 
-  private val service = new CheckDraftExistService(mockSubmissionHistoryService)
+  private val service = new CheckDraftExistService(mockSubmissionHistoryService, mockDatabaseConnector)
 
-  override def afterEach(): Unit = {
-    reset(mockSubmissionHistoryService)
-  }
+  override def afterEach(): Unit =
+    reset(mockSubmissionHistoryService, mockDatabaseConnector)
 
   private def submittedReportWith(
     isNilReport: Boolean = true,
@@ -127,11 +144,23 @@ class CheckDraftExistServiceSpec extends SpecBase {
 
       Seq(PASSED, PENDING).foreach {
         status =>
-          s"must redirect to the under construction page when a $status information report exists for the FI, year and regime" in {
+          // todo add page for already existing report
+          s"CRS: must redirect to the under construction page when a $status information report exists for the FI, year and regime" in {
             withHistory(historyOf(submittedReportWith(isNilReport = false, fileType = CRS701, submissionStatus = status)))
 
             service.draftExistRedirect(request(Information)).futureValue mustBe
-              Some(Redirect(controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode)))
+              Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad()))
+          }
+      }
+
+      Seq(PASSED, PENDING).foreach {
+        status =>
+          // todo add page for already existing report
+          s"FATCA: must redirect to the under construction page when a $status information report exists for the FI, year and regime" in {
+            withHistory(historyOf(submittedReportWith(regime = FATCA, isNilReport = false, fileType = FATCA1, submissionStatus = status)))
+
+            service.draftExistRedirect(request(Information, regime = FATCA)).futureValue mustBe
+              Some(Redirect(controllers.routes.UnderConstructionController.onPageLoad()))
           }
       }
 
@@ -146,17 +175,31 @@ class CheckDraftExistServiceSpec extends SpecBase {
       notRedirectingScenarios.foreach {
         case (reason, report) =>
           s"must return None when $reason" in {
-            withHistory(historyOf(report))
+            Seq(None, Some(emptyUserAnswers)).foreach {
+              useranswer =>
+                withHistory(historyOf(report))
+                when(mockDatabaseConnector.get()(any[HeaderCarrier]())).thenReturn(Future.successful(useranswer))
 
-            service.draftExistRedirect(request(Information)).futureValue mustBe None
+                service.draftExistRedirect(request(Information)).futureValue mustBe None
+            }
           }
       }
 
-      "must return None when there is no submission history" in {
-        withHistory(historyOf())
+      "must redirect to draft exist page for a new information that does not exist in submission history and has a draft" in {
+        val report                 = submittedReportWith(isNilReport = false, fileType = CRS701, reportingYear = "2024")
+        val checkDraftExistRequest = request(Information)
+        val reportId               = checkDraftExistRequest.toReportId
+        val ua = emptyUserAnswers
+          .withPage(FINamePage()(reportId), "Some -fi name")
+          .withPage(FINamePage()(reportId.copy(regime = FATCA)), "Fatca -fi name")
+        withHistory(historyOf(report))
+        when(mockDatabaseConnector.get()(any[HeaderCarrier]())).thenReturn(Future.successful(Some(ua)))
 
-        service.draftExistRedirect(request(Information)).futureValue mustBe None
+        service.draftExistRedirect(checkDraftExistRequest).futureValue mustBe
+          Some(Redirect(controllers.manual.routes.DraftAlreadySavedController.onPageLoad(NormalMode)))
+
       }
+
     }
 
     "when the submission history cannot be loaded" - {

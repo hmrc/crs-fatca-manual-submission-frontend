@@ -16,13 +16,13 @@
 
 package controllers.manual
 
-import connectors.DatabaseConnector
 import controllers.actions.*
 import forms.manual.DraftAlreadySavedFormProvider
 import models.{Mode, ReportId, TypeOfReport}
 import navigation.ManualSubmissionNavigator
+import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage, TypeOfReportPage}
 import pages.{FiDetailsPage, ReportIdPage}
-import pages.manual.reportdetails.{CrsOrFatcaPage, ReportingYearPage}
+import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import repositories.SessionRepository
@@ -46,7 +46,8 @@ class DraftAlreadySavedController @Inject() (
   view: DraftAlreadySavedView
 )(implicit ec: ExecutionContext)
     extends FrontendBaseController
-    with I18nSupport {
+    with I18nSupport
+    with Logging {
 
   val form = formProvider()
 
@@ -56,7 +57,7 @@ class DraftAlreadySavedController @Inject() (
         fiDetail   <- request.userAnswers.get(FiDetailsPage)
         year       <- request.userAnswers.get(ReportingYearPage)
         crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-      } yield Ok(view(form, mode, fiDetail.fiName, year, crsOrFatca.toRegime)))
+      } yield Ok(view(form, mode, fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId)))
         .getOrElse(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
   }
 
@@ -70,29 +71,31 @@ class DraftAlreadySavedController @Inject() (
               fiDetail   <- request.userAnswers.get(FiDetailsPage)
               year       <- request.userAnswers.get(ReportingYearPage)
               crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-            } yield Future.successful(BadRequest(view(formWithErrors, mode, fiDetail.fiName, year, crsOrFatca.toRegime))))
+            } yield Future.successful(BadRequest(view(formWithErrors, mode, fiDetail.fiName, year, crsOrFatca.toRegime, fiDetail.fiId))))
               .getOrElse(
                 Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
               ),
           value =>
-            val reportId: Option[ReportId] = for {
+            val reportData = for {
               fiDetail   <- request.userAnswers.get(FiDetailsPage)
               year       <- request.userAnswers.get(ReportingYearPage)
               crsOrFatca <- request.userAnswers.get(CrsOrFatcaPage)
-            } yield ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, Some(TypeOfReport.Information))
+              reportType <- request.userAnswers.get(TypeOfReportPage)
+            } yield (ReportId(crsOrFatca.toRegime, year, None, fiDetail.fiId, Some(reportType)), fiDetail.fiName, reportType)
 
-            reportId match {
-              case None =>
-                Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))
-              case Some(reportId) =>
-                for {
-                  _ <- if value then checkDraftExistService.removeDraft(reportId) else Future.successful(())
-                } yield redirect(value)
+            reportData.fold(Future.successful(Redirect(controllers.routes.JourneyRecoveryController.onPageLoad().url))) {
+              (reportId, fiName, reportType) =>
+                (for {
+                  _               <- if value then checkDraftExistService.createAndRemoveDraft(request.fatcaId, reportId, fiName, reportType) else Future.successful(())
+                  updatedFeAnswer <- Future.fromTry(request.userAnswers.set(ReportIdPage, reportId))
+                  _               <- sessionRepository.set(updatedFeAnswer)
+                } yield Redirect(controllers.manual.routes.SendAReportController.onPageLoad()))
+                  .recover {
+                    case err =>
+                      logger.error("Failed to process onSubmit request", err)
+                      Redirect(controllers.routes.JourneyRecoveryController.onPageLoad())
+                  }
             }
         )
   }
-
-  def redirect(deleteDraft: Boolean): Result =
-    if deleteDraft then Redirect(controllers.manual.routes.SendAReportController.onPageLoad())
-    else Redirect(controllers.manual.routes.SendAReportController.onPageLoad())
 }
